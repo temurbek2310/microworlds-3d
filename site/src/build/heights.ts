@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type P3, D, H, bar, ball, block, bone, box, brick, clamp, cloth, cyl, dice, facet, fbm, join, mix, n3, orb, plate, raw, ridge, spot, step, tall, tube, type Form } from './shape';
+import { type P3, D, H, bar, ball, block, box, brick, clamp, cloth, cyl, dice, facet, fbm, join, mix, n3, orb, plate, raw, spot, step, tall, tube, type Form } from './shape';
 import { type Kit, type Put, type RGB, blend, hue, near, trail } from './kit';
 import { boulder, clump, coat, pebble, tuft, wallL } from './props';
 import type { Skin } from './skin';
@@ -11,31 +11,9 @@ export const dribble = (k: Kit, s: Skin, side: 0 | 1 | 2 | 3, at: number, wide: 
 
 export { everest } from './a-everest';
 
-/* ============================== Canyons ============================== */
-export async function canyons(k: Kit) {
-  k.sun = { ...k.sun, dir: [0.8, 0.62, 0.28], colour: '#ffe8cc', power: 4.3, fill: 1.0 };
-  const mid = spot(470, 530), river = trail([at2(425, 440), at2(345, 480), at2(300, 530), at2(330, 600), at2(440, 660), at2(560, 640), at2(655, 575), at2(670, 520), at2(610, 470), at2(575, 440)]), bf = tall(500, 362, [mid[0] + 0.03, 0, mid[2] - 0.05]);
-  const h = (x: number, z: number) => { const [d0] = river(x, z), n = fbm(x * 6, 1, z * 6, 4), e = ridge(x * 8, 2, z * 8, 4), corner = Math.max(0, 0.42 - Math.hypot(x, z)), d = Math.min(d0 - 0.055, 0.1 - corner * 1.2) + (fbm(x * 12, 7, z * 12, 3) - 0.5) * 0.035, dm = Math.hypot(x - mid[0] - 0.0, z - mid[2]), inside = dm < 0.23; if (d < 0) return Math.max(-0.085, d * 1.4) - 0.004; const terr = (y: number) => { const s = 0.021, q = y / s + (n - 0.5) * 1.6, i = Math.floor(q), f = q - i; return mix(y, s * (i + step(0.25, 0.75, f)) - (n - 0.5) * 1.6 * s, 0.75); };
-    if (inside) { const ex = Math.hypot(x - mid[0] - 0.035, (z - mid[2] + 0.045) * 1.05) + (e - 0.45) * 0.055; return terr(0.018 * step(0, 0.05, d) + 0.075 * step(0.2, 0.12, ex) + (bf - 0.1) * Math.pow(step(0.14, 0.02, ex), 0.36)); }
-    const far = step(0.03, 0.2, d), back = step(-0.55, -1.0, z), left = step(0.55, 0.1, x) * back, right = step(0.45, 1, x); return terr(0.016 * step(0, 0.03, d) + far * (0.05 + 0.10 * e * n * 1.4 + 0.13 * left * (0.6 + 0.6 * e) + 0.03 * right) + 0.09 * near(x, z, [0, -D], 0.42, 0.4) + 0.1 * near(x, z, [1, 0], 0.34, 0.32) + 0.12 * near(x, z, [0.86, -0.92], 0.13, 0.1) * far); };
-  const red = hue('#905840'), pale = hue('#bd8c68'), dark = hue('#5e3220'), sand = hue('#9a7048'); await k.land({ h, n: 280, skin: { k: 'rock', c: '#ffffff', c2: '#86685a', c3: '#e8cdb0', bump: 1.5, size: 0.8 }, col: (x, z, y, s) => { if (y < 0) return blend(hue('#4a5a58'), hue('#12304c'), clamp(-y * 12)); const b = Math.sin(y * 260 + fbm(x * 8, y * 30, z * 8) * 5) * 0.5 + 0.5; return y < 0.02 ? blend(sand, dark, step(0.45, 0.7, fbm(x * 30, 1, z * 30)) * 0.5) : blend(blend(red, pale, b * 0.55), dark, clamp(s * 0.75) * (0.4 + 0.5 * (1 - b))); }, wall: { k: 'wall', c: '#6b3f2a', c2: '#2a1812', c3: '#a8704a', layers: [[0, '#8f5636'], [0.04, '#6b4030'], [0.16, '#4c2f28'], [0.26, '#6a3a26']], flat: 5, bump: 2, size: 1.1 }, rough: 0.016 });
-  await k.water({ y: 0, h, skin: { k: 'water', c: '#0b2a4c', c2: '#3a6470', c3: '#ffffff', clear: 0.94, rough: 0.05, bump: 0.28, flat: 0.1, env: 1.2 }, side: { k: 'plain', c: '#ffffff', clear: 0.88, rough: 0.1 }, sideTint: (f) => blend(hue('#1a4670'), hue('#0a1c34'), clamp(f * 9)) });
-  const rock: Skin = { k: 'rock', c: '#8a5238', c2: '#3a2018', c3: '#c08a60' }, bush: Skin = { k: 'leaf', c: '#4a5a2c', c2: '#26301a', c3: '#8a8a4a', two: true }; for (const s of [1, 2]) k.many(rock, pebble(s + 7, 0.7), k.strew(s * 9, 1500, (x, z) => { const y = h(x, z); return y > 0.004 && y < 0.05 ? 0.7 : y > 0.05 ? 0.12 : 0; }, [0.002, 0.009], { lift: 0.2, tip: 1 })); k.many(bush, clump(2, 16, 0.42, 0.7), k.strew(14, 1300, (x, z) => { const y = h(x, z); return y > 0.008 && y < 0.028 ? 0.75 : 0; }, [0.0025, 0.0065], { lift: 0.3 }));
-}
+export { canyons } from './a-canyons';
 
-/* ============================== Egyptian Desert ============================== */
-export async function egypt(k: Kit) {
-  k.sun = { ...k.sun, dir: [0.72, 0.6, 0.42], colour: '#ffe6bc', power: 4.3, fill: 0.95 };
-  const f = spot(381, 588), l = spot(176, 516), r = spot(572, 512), wx = r[0] - f[0], wz = f[2] - l[2], c: P3 = [f[0] + wx / 2, 0, f[2] - wz / 2], hi = tall(379, 330, c), inn = (x: number, z: number, p = 0) => Math.max(Math.abs(x - c[0]) - wx / 2, Math.abs(z - c[2]) - wz / 2) - p;
-  const h = (x: number, z: number) => { const g = step(0, 0.1, inn(x, z)), e = ridge(x * 5 + fbm(x * 3, 1, z * 3) * 2, 2, z * 3.4, 4), lane = step(0.25, 0.7, x) * step(-1.0, -0.6, z) + step(0.5, 0.2, -z) * 0.7; return 0.006 + g * ((e - 0.42) * 0.075 * clamp(lane + 0.25) + (fbm(x * 4, 3, z * 4, 3) - 0.5) * 0.035 + 0.05 * near(x, z, [0.86, -1.02], 0.2, 0.17)) + (fbm(x * 30, 4, z * 30, 2) - 0.5) * 0.004; };
-  const a = hue('#d2a468'), b = hue('#a87440'); await k.land({ h, n: 270, skin: { k: 'grain', c: '#ffffff', c2: '#c4a888', c3: '#b89878', bump: 0.9 }, col: (x, z, y, s) => blend(a, b, clamp(s * 2.4 + 0.5 * step(0.01, -0.03, y) + fbm(x * 8, 5, z * 8) * 0.4 - 0.15)), wall: { k: 'wall', c: '#7a5434', c2: '#2c1c12', c3: '#b08858', layers: [[0, '#c0945c'], [0.035, '#7a5434'], [0.11, '#94683e'], [0.17, '#4e3424']], flat: 6, bump: 1.7, size: 1.1 }, rough: 0.013 });
-  // laid course by course
-  const N = 44, st: Skin = { k: 'brick', c: '#b88a54', c2: '#5c3e22', c3: '#dcb07a', size: 0.42, bump: 1.3 }, cap: Skin = { k: 'rock', c: '#d0a468', c2: '#8a6238', c3: '#e8c890', size: 0.5, bump: 0.5 }, d = dice(8); for (let i = 0; i < N; i++) { const t = i / N, w = wx * (1 - t), q = wz * (1 - t), y = hi * t, hh = hi / N; k.add(i > 37 ? cap : st, block(w + (i > 37 ? 0.004 : 0), hh * 1.02, q + (i > 37 ? 0.004 : 0)), { at: [c[0], y, c[2]] }); if (i < 38) for (let j = 0; j < 10; j++) { const sd = Math.floor(d() * 4), u = d() - 0.5, ww = 0.006 + d() * 0.014; if (d() > 0.45) k.add(st, block(sd % 2 ? 0.006 : ww, hh, sd % 2 ? ww : 0.006), { at: [c[0] + (sd % 2 ? (sd - 2) * w / 2 : u * w), y + hh * 0.9, c[2] + (sd % 2 ? u * q : (sd - 1) * q / 2)] }); } } k.add(cap, facet(new THREE.ConeGeometry(0.0072 * 1.42, hi / N * 1.6, 4).rotateY(PI / 4)), { at: [c[0], hi + hi / N * 0.5, c[2]], size: [wx / N * 72, 1, wz / N * 72] });
-  const rock: Skin = { k: 'rock', c: '#9a7044', c2: '#5a3c22', c3: '#c89c64' }; k.many(rock, pebble(4, 0.7), k.strew(3, 900, (x, z) => { const q = inn(x, z); return q > 0 && q < 0.045 ? 0.7 : q > 0 ? 0.12 : 0; }, [0.0015, 0.007], { lift: 0.2, tip: 1 })); for (let i = 0; i < 14; i++) k.add(rock, boulder(i, 0.8, 4), { at: k.on(0.86 + d() * 0.1, -0.98 - d() * 0.05), size: 0.012 + d() * 0.02 });
-  // a small camel train
-  const hide: Skin = { k: 'cloth', c: '#8a6034', c2: '#5a3c20' }, robe: Skin = { k: 'cloth', c: '#e0d4bc', c2: '#9a8a70' }, body = await k.sculpt(join(0.05, ball([0, 0.62, 0], [0.32, 0.16, 0.14]), ball([0, 0.8, 0], [0.12, 0.13, 0.09]), bone([0.28, 0.62, 0], [0.5, 0.66, 0], 0.075, 0.055), bone([0.5, 0.66, 0], [0.6, 0.98, 0], 0.055, 0.045), bone([0.6, 1.0, 0], [0.76, 0.96, 0], 0.055, 0.035), ...[[-0.22, 0.08], [-0.22, -0.08], [0.22, 0.08], [0.22, -0.08]].map(([x, z]) => bone([x, 0.55, z], [x + 0.02, 0.03, z], 0.05, 0.028))), [-0.42, -0.02, -0.2], [0.86, 1.1, 0.2], 0.026); const line = k.part(); [[0.5, 0], [0.555, 0.004], [0.61, -0.003], [0.665, 0.002]].forEach(([x, z], i) => { const p = k.on(x, -0.17 + z - i * 0.012); line.add(hide, body, { at: p, size: 0.034, rot: [0, 0.2, 0], keep: true }); if (i % 2) { line.add(robe, new THREE.CapsuleGeometry(0.1, 0.22, 4, 8), { at: [p[0], p[1] + 0.036, p[2]], size: 0.034 }); line.add(hide, orb(0.075, 8), { at: [p[0], p[1] + 0.0445, p[2]], size: 0.034 }); } else line.add(robe, box(0.3, 0.16, 0.34), { at: [p[0], p[1] + 0.026, p[2]], size: 0.034 }); });
-  k.birds([0.78, 0.25, -0.5], 11, [0.14, 0.05, 0.1], '#4a3826', 0.0085, 0.09);
-}
+export { egypt } from './a-egypt';
 
 /* ============================== Nuclear Wasteland ============================== */
 export async function nuclear(k: Kit) {

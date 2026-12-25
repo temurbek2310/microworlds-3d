@@ -78,3 +78,11 @@ export const area = (o: UV[]) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for
   return (u: number, v: number) => { const off = Math.max(a - u, u - b, c - v, v - d); if (off > 12) return -off; let e = 1e9, q = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const [ax, ay] = o[i], [bx, by] = o[j], ex = bx - ax, ey = by - ay, t = clamp(((u - ax) * ex + (v - ay) * ey) / (ex * ex + ey * ey || 1e-9)); e = Math.min(e, (u - ax - ex * t) ** 2 + (v - ay - ey * t) ** 2); if (ay > v !== by > v && u < ((bx - ax) * (v - ay)) / (by - ay) + ax) q = !q; } return (q ? 1 : -1) * Math.sqrt(e); }; };
 /** Ragged version of the same: edges wander by about `wild` units. */
 export const ragged = (o: UV[], wild = 3, fine = 0.16) => { const f = area(o); return (u: number, v: number) => f(u, v) + (fbm(u * fine, v * fine, 3, 3) - 0.5) * wild * 2; };
+/** Signed distance to an outline on the ground (x, z): above 0 inside. */
+export const pool = (o: [number, number][]) => (x: number, z: number) => { let e = 1e9, q = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const [ax, ay] = o[i], [bx, by] = o[j], ex = bx - ax, ey = by - ay, t = clamp(((x - ax) * ex + (z - ay) * ey) / (ex * ex + ey * ey || 1e-12)); e = Math.min(e, (x - ax - ex * t) ** 2 + (z - ay - ey * t) ** 2); if (ay > z !== by > z && x < ((bx - ax) * (z - ay)) / (by - ay) + ax) q = !q; } return (q ? 1 : -1) * Math.sqrt(e); };
+/** Painted outline laid on the ground at height y. */
+export const down = (l: UV[], y = 0): [number, number][] => l.map(([u, v]) => { const p = at(u, v, y); return [p[0], p[2]]; });
+/** Height along a cut edge, read back from its points. */
+export const rim = (l: P3[], a: 0 | 2) => { const s = [...l].sort((p, q) => p[a] - q[a]); return (t: number) => { for (let i = 1; i < s.length; i++) if (t <= s[i][a]) return mix(s[i - 1][1], s[i][1], clamp((t - s[i - 1][a]) / (s[i][a] - s[i - 1][a] || 1e-6))); return s[s.length - 1][1]; }; };
+/** Screen colour (0..255) as light. */
+export const lin = (r: number, g: number, b: number): [number, number, number] => [(r / 255) ** 2.2, (g / 255) ** 2.2, (b / 255) ** 2.2];

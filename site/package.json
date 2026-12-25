@@ -1,0 +1,22 @@
+{
+  "name": "microworlds-3d",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "prepare-art": "node scripts/prepare.mjs",
+    "dev": "vite --port 5183 --strictPort",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

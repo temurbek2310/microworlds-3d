@@ -13,7 +13,7 @@ export function spire(seed: number, r: number, h: number, lean: [number, number]
 }
 /** Tufts of grass: thin bent blades, broad at the foot. */
 export function tuft(seed: number, blades = 7, h = 1, spread = 0.5, w = 0.07, droop = 0.5) {
-  const r = dice(seed), p: number[] = [], t: number[] = [], x: number[] = []; for (let b = 0; b < blades; b++) { const a = r() * 6.283, l = h * (0.55 + r() * 0.5), d = spread * (0.3 + r()), cx = Math.cos(a), cz = Math.sin(a), bx = (r() - 0.5) * spread * 0.6, bz = (r() - 0.5) * spread * 0.6, n = 3, o = p.length / 3; for (let i = 0; i <= n; i++) { const f = i / n, ww = w * (1 - f) * 0.5 + 0.004, q = d * f * f, y = l * (f - f * f * droop * 0.45); p.push(bx + cx * q - cz * ww, y, bz + cz * q + cx * ww, bx + cx * q + cz * ww, y, bz + cz * q - cx * ww); x.push(f * f, f * f); if (i) { const k = o + i * 2; t.push(k - 2, k - 1, k, k - 1, k + 1, k); } } }
+  const r = dice(seed), p: number[] = [], t: number[] = [], x: number[] = []; for (let b = 0; b < blades; b++) { const a = r() * 6.283, l = h * (0.55 + r() * 0.5), d = spread * (0.3 + r()), cx = Math.cos(a), cz = Math.sin(a), bx = (r() - 0.5) * spread * 0.6, bz = (r() - 0.5) * spread * 0.6, n = 3, o = p.length / 3; for (let i = 0; i <= n; i++) { const f = i / n, ww = w * (1 - f * 0.8) * 0.7 + 0.008, q = d * f * f, y = l * (f - f * f * droop * 0.45); p.push(bx + cx * q - cz * ww, y, bz + cz * q + cx * ww, bx + cx * q + cz * ww, y, bz + cz * q - cx * ww); x.push(f * f, f * f); if (i) { const k = o + i * 2; t.push(k - 2, k - 1, k, k - 1, k + 1, k); } } }
   const g = raw(p, t, p.map((_, i) => (i % 3 === 1 ? 1 : 0))); g.setAttribute('aX', new THREE.Float32BufferAttribute(x, 1)); return g;
 }
 /** A clump of small leaves, for moss, bushes and tree crowns. */

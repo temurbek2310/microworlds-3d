@@ -7,7 +7,7 @@ export const moodVert = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_
 
 export const moodFrag = /* glsl */ `
 precision highp float; varying vec2 vUv; ${noise}
-uniform int uA; uniform int uB; uniform float uMix; uniform float uTime; uniform vec3 uEye; uniform mat4 uInv; uniform vec3 uBlock; uniform vec2 uFlash; // flash: strength, direction
+uniform int uA; uniform int uB; uniform float uMix; uniform float uTime; uniform vec3 uEye; uniform mat4 uInv; uniform vec3 uBlock;
 uniform vec4 uPA[14]; uniform vec4 uPB[14]; vec4 P[14]; // what src/places.ts says about the open worlds
 uniform float uHorizon; // drops as the camera climbs, so the ground always reaches equally far
 uniform sampler2D uSkyA; uniform sampler2D uLandA; uniform sampler2D uGroundA; uniform sampler2D uSkyB; uniform sampler2D uLandB; uniform sampler2D uGroundB; uniform sampler2D uVeil;
@@ -15,6 +15,8 @@ const float LOOP = 20.37183, CONE = .36, REACH = 6.2, TILE = 4.; // LOOP: whole 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float turn(float a, float b){ return mod(a - b + 3.14159, 6.28319) - 3.14159; }
 vec2 pano(float a, float v){ return vec2(a / 6.28319 + .5, clamp(v, .002, .998)); }
+vec2 landDx, landDy; float pix; // how much of the panorama one screen pixel covers; pix is in radians
+vec4 distant(sampler2D land, float a, float h){ vec4 l = texture2DGradEXT(land, pano(a, h/.24), landDx, landDy); l.rgb /= max(l.a, .004); return l; }
 // cloud that keeps churning in a direction without ever snapping back
 vec4 churn(sampler2D m, vec2 uv, vec2 dir, float speed){
   float a = fract(uTime*speed), b = fract(uTime*speed + .5);
@@ -28,6 +30,8 @@ vec4 lay(sampler2D m, vec2 p, vec2 dx, vec2 dy){
   return c;
 }
 
+float star(float d, float r){ float wide = max(r, pix*81.487); return smoothstep(wide, 0., d) * r / wide; }
+
 /* ---- volcanic: ash lit from below ---- */
 vec3 fireHaze(float a){ float d = turn(a, CONE); return mix(vec3(.30, .078, .034), vec3(.60, .20, .065), exp(-d*d*1.5)); }
 vec3 fireSky(sampler2D sky, sampler2D land, float a, float h){
@@ -38,10 +42,9 @@ vec3 fireSky(sampler2D sky, sampler2D land, float a, float h){
   vec3 ash = vec3(.030, .020, .022) + vec3(.20, .135, .125)*s.r + vec3(1.15, .33, .075) * s.g * (.10 + .55*low + .95*near) * beat;
   ash += vec3(.45, .22, .04) * s.g*s.g*s.g * near * beat; // hottest folds turn yellow
   c = mix(c, ash, s.a);
-  if (uFlash.x > .001) { float f = turn(a, CONE + .12 + uFlash.y*.02); c += vec3(.62, .50, .72) * uFlash.x * exp(-f*f*9.) * exp(-abs(h - .3)*4.) * (s.r + s.g) * .8; } // lightning inside the ash
   c = mix(c, fireHaze(a), exp(-h*13.) * .92);
   c += vec3(1., .42, .10) * exp(-length(vec2(d, (h - .125)*1.2))*15.) * .85 * beat;
-  vec4 l = texture2D(land, pano(a, h/.24));
+  vec4 l = distant(land, a, h);
   l.rgb *= mix(1., .72 + .5*vnoise(vec2(h*160. + uTime*.9, 3.)), smoothstep(.25, .6, l.r - l.b)); // lava creeping downhill
   return mix(c, mix(l.rgb, fireHaze(a), exp(-h*36.)), l.a);
 }
@@ -67,9 +70,9 @@ vec3 lights(float a, float h, float jitter){ // step up through hanging curtains
 vec3 iceSky(sampler2D sky, sampler2D land, float a, float h){
   vec3 c = texture2D(sky, pano(a, h)).rgb;
   vec2 g = vec2(a*LOOP*4., h*81.487), id = floor(g), at = vec2(hash(id + 1.7), hash(id + 9.2))*.7 + .15; float s = hash(id + 3.1), bright = pow(fract(s*37.), 5.);
-  c += mix(vec3(.75, .86, 1.), vec3(1., .88, .74), fract(s*91.)) * step(.62, s) * (.16 + 1.1*bright) * smoothstep(.085 + .11*bright, 0., length((fract(g) - at)*vec2(cos(h), 1.))) * smoothstep(.03, .22, h) * (.7 + .3*sin(uTime*(1. + 2.*fract(s*13.)) + s*900.));
+  c += mix(vec3(.75, .86, 1.), vec3(1., .88, .74), fract(s*91.)) * step(.62, s) * (.16 + 1.1*bright) * star(length((fract(g) - at)*vec2(cos(h), 1.)), .085 + .11*bright) * smoothstep(.03, .22, h);
   c = mix(c, iceHaze(a), exp(-h*12.) * .85);
-  vec4 l = texture2D(land, pano(a, h/.24)); if (l.a < .995) c += lights(a, h, hash(gl_FragCoord.xy));
+  vec4 l = distant(land, a, h); if (l.a < .995) c += lights(a, h, hash(gl_FragCoord.xy));
   l.rgb = l.rgb * vec3(.84, .92, 1.) + vec3(.0, .06, .035) * smoothstep(.0, .1, h); // green light on the snow
   return mix(c, mix(l.rgb, iceHaze(a), exp(-h*30.)), l.a);
 }
@@ -78,7 +81,6 @@ vec3 iceGround(sampler2D m, vec2 p, float r, vec2 dx, vec2 dy, vec3 ray){
   vec3 c = g.rgb * vec3(.70, .84, .98) * (.80 + .40*vnoise(p*.7)) + vec3(0., .030, .022)*glow;
   float skim = pow(1. - clamp(-ray.y, 0., 1.), 4.), rip = vnoise(p*vec2(9., 15.) + uTime*.5);
   c = mix(c, vec3(.018, .055, .10) + vec3(.05, .30, .22) * (.10 + skim) * (.6 + .8*rip) * glow, g.a);
-  float spark = step(.985, hash(floor(p*150.))) * step(.6, vnoise(p*30. + ray.xz*40.)); c += vec3(.5, .6, .65) * spark * (1. - g.a) * smoothstep(3.4, 1.6, r);
   vec2 q = vec2(p.x*.8 + p.y*.6, p.y*.8 - p.x*.6); // snow snaking low over the ice
   float blown = smoothstep(.48, .78, fbm(vec2(q.x*1.1 + uTime*.55, q.y*9. + sin(q.x*2.)*.6))) * smoothstep(.4, .7, fbm(q*1.1 + uTime*.12));
   return mix(c, vec3(.42, .56, .67), blown*.34);
@@ -93,18 +95,13 @@ vec3 stormAir(sampler2D sky, float a, float h){
   vec3 c = mix(vec3(.42, .49, .47), vec3(.20, .27, .29), smoothstep(0., .5, h));
   vec3 cloud = vec3(.030, .042, .047) + vec3(.30, .365, .37)*s.r + vec3(.56, .63, .57)*s.g*s.g*(.14 + .62*exp(-h*4.) + .72*open*exp(-h*2.2));
   c = mix(c, cloud, s.a);
-  if (uFlash.x > .001) { float f = turn(a, uFlash.y); c += vec3(.62, .74, .78) * uFlash.x * exp(-f*f*3.2) * (.12 + 1.3*s.g) * .8; }
   return mix(c, stormHaze(a), exp(-h*10.) * .92);
 }
 vec3 stormSky(sampler2D sky, sampler2D land, float a, float h){
   vec3 c = stormAir(sky, a, h);
   float d = turn(a, GAP), beams = smoothstep(.42, .72, vnoise(vec2((d/(.3 + h*2.2))*9. + 40., uTime*.05))) * exp(-d*d*4.) * smoothstep(.34, .06, h); // sun shafts under the gap
   c += vec3(.30, .31, .25) * beams * .32;
-  if (uFlash.x > .001) {
-    float off = turn(a, uFlash.y) - (fbm(vec2(h*13., uFlash.y*40.)) - .5)*.15 - (fbm(vec2(h*75., uFlash.y*70.)) - .5)*.035;
-    c += vec3(.85, .95, 1.) * uFlash.x * (.9*smoothstep(.0022, .0, abs(off)) + .16*smoothstep(.03, 0., abs(off))) * smoothstep(.42, .3, h) * smoothstep(.002, .035, h);
-  }
-  vec4 l = texture2D(land, pano(a, h/.24)); c = mix(c, mix(l.rgb*.9, stormHaze(a), .25 + .75*exp(-h*30.)), l.a);
+  vec4 l = distant(land, a, h); c = mix(c, mix(l.rgb*.9, stormHaze(a), .25 + .75*exp(-h*30.)), l.a);
   float veil = smoothstep(.46, .86, vnoise(vec2(a*LOOP*.2 + 3., 8.3 + uTime*.01))) * smoothstep(-.35, .5, abs(d)); // curtains of rain, in front of the land
   return c * (1. - veil * smoothstep(.40, .12, h) * smoothstep(.0, .12, h) * (.34 + .10*vnoise(vec2(a*LOOP*3. + h*22., h*4. + uTime*2.2))));
 }
@@ -121,7 +118,7 @@ vec3 stormGround(sampler2D m, vec2 p, vec2 dx, vec2 dy, vec3 ray, float d){
   float crest = smoothstep(.34, .70, high + (B.z - .5)*.55), trail = smoothstep(.15, .5, high) * .07;
   vec4 F = texture2DGradEXT(m, p/2.3 + uTime*vec2(-.012, -.008) + s*.02, dx*1.74, dy*1.74), F2 = texture2DGradEXT(m, q/1.1 + uTime*.01, dx*3.6, dy*3.6);
   float foam = clamp((crest*.9 + trail) * (.22 + .5*F2.w + .5*F.w*F2.w) * smoothstep(.25, .62, vnoise(q*vec2(9., 26.)) + crest*.3), 0., 1.) + smoothstep(.13, .0, d + (.5 - F.w)*.10 - high*.05) * (.35 + .5*F2.w); // whitecaps, and surf where the block stands
-  return mix(c, vec3(.56, .64, .62), clamp(foam, 0., 1.)*.72) + vec3(.30, .37, .39) * uFlash.x * (.12 + fres);
+  return mix(c, vec3(.56, .64, .62), clamp(foam, 0., 1.)*.72);
 }
 
 /* ---- every other world: one sky and one ground, tinted and lit by its entry in src/places.ts ---- */
@@ -131,7 +128,7 @@ vec3 heaven(float a, float h, float d){ // stars, far clouds of gas, and the sun
   if (P[8].w > 0.) { float w = fbm(vec2(a*LOOP*.35, h*7.) + 3.), v = fbm(vec2(a*LOOP*.9 + w*3., h*17.) + 9.); c += P[8].rgb * P[8].w * smoothstep(.42, .85, w)*(.3 + 1.6*v*v) * smoothstep(0., .15, h); }
   if (P[7].x > 0. && q > R) {
     vec2 g = vec2(a*LOOP*4., h*81.487), id = floor(g), at = vec2(hash(id + 1.7), hash(id + 9.2))*.7 + .15; float s = hash(id + 3.1), bright = pow(fract(s*37.), 5.);
-    c += mix(vec3(.75, .86, 1.), vec3(1., .88, .74), fract(s*91.)) * P[7].x * step(.62, s) * (.16 + 1.1*bright) * smoothstep(.085 + .11*bright, 0., length((fract(g) - at)*vec2(cos(h), 1.))) * smoothstep(.0, .12, h);
+    c += mix(vec3(.75, .86, 1.), vec3(1., .88, .74), fract(s*91.)) * P[7].x * step(.62, s) * (.16 + 1.1*bright) * star(length((fract(g) - at)*vec2(cos(h), 1.)), .085 + .11*bright) * smoothstep(.0, .12, h);
   }
   float glow = exp(-q*22.)*.55 + exp(-q*6.)*.30 + exp(-q*2.2)*.12;
   if (P[6].w < .5) return c + P[5].rgb * (smoothstep(R, R*.82, q)*1.2*step(.001, R) + P[6].z*glow);
@@ -146,18 +143,16 @@ vec3 heaven(float a, float h, float d){ // stars, far clouds of gas, and the sun
   return c;
 }
 vec3 openSky(sampler2D sky, sampler2D land, float a, float h){
-  vec3 far = openHaze(a); vec4 l = texture2D(land, pano(a, h/.24)), s = vec4(0.);
+  vec3 far = openHaze(a); vec4 l = distant(land, a, h), s = vec4(0.);
   float d = turn(a, P[6].x); vec3 c = mix(far, P[1].rgb, pow(smoothstep(0., P[1].w, h), .75));
   if (P[2].w > 0.) { vec2 uv = pano(a, h); uv.x += uTime*P[3].w; s = P[6].w > 2.5 || P[3].w == 0. ? texture2D(sky, uv) : churn(sky, uv, vec2(.003, .004), .03); }
   float open = 1. - s.a*P[2].w, near = exp(-d*d*1.4) * exp(-h*1.8); if (l.a < .995) c += heaven(a, h, d) * (.25 + .75*open);
   if (P[2].w > 0.) {
     vec3 cloud = P[3].rgb + P[2].rgb*s.r + P[4].rgb*s.g*(.10 + .60*exp(-h*P[4].w) + .75*near) + P[5].rgb*P[6].z * near * s.a*(1. - s.a) * 1.1;
-    if (P[7].z > 0. && uFlash.x > .001) { float f = turn(a, uFlash.y); cloud += (P[4].rgb*.8 + .3) * uFlash.x * P[7].z * exp(-f*f*3.2) * (.1 + 1.2*s.g); }
     c = mix(c, cloud, s.a*P[2].w);
   }
   c = mix(c, far, exp(-h*P[0].w*1.3) * .92);
-  float hot = smoothstep(.45, .8, max(l.r, max(l.g, l.b)) - min(l.r, min(l.g, l.b))); // lit windows, crystal and lava shimmer
-  l.rgb *= 1. + hot * (vnoise(vec2(a*LOOP*9., h*140. + uTime*.7)) - .5) * .7;
+  float hot = smoothstep(.45, .8, max(l.r, max(l.g, l.b)) - min(l.r, min(l.g, l.b))); // lit windows, crystal and lava shine through the haze
   l.rgb *= mix(vec3(1.), vec3(.86) + P[13].rgb*.28, exp(-d*d*.8));
   return mix(c, mix(l.rgb, far, exp(-h*34.) * (1. - hot*.15)), l.a);
 }
@@ -188,6 +183,8 @@ vec3 openGround(sampler2D m, vec2 p, float r, vec2 dx, vec2 dy, vec3 ray, float 
 
 vec3 place(int k, sampler2D sky, sampler2D land, sampler2D ground, vec3 ray){
   float a = atan(ray.x*.6504 + ray.z*.7596, ray.x*.7596 - ray.z*.6504), h = asin(clamp(ray.y, -1., 1.)) - uHorizon; // a = 0 is the painter's direction
+  vec2 da = vec2(dFdx(a), dFdy(a)); da -= 6.28319*floor(da/6.28319 + .5); vec2 dh = vec2(dFdx(h), dFdy(h));
+  landDx = vec2(da.x/6.28319, dh.x/.24); landDy = vec2(da.y/6.28319, dh.y/.24); pix = length(vec2(da.x, dh.x));
   vec2 out_ = ray.xz * (uEye.y + uBlock.x) / max(-ray.y, .02), p = uEye.xz + out_, dx = dFdx(p)/TILE, dy = dFdy(p)/TILE;
   if (h >= 0.) return k == 3 ? openSky(sky, land, a, h) : k == 1 ? fireSky(sky, land, a, h) : k == 0 ? iceSky(sky, land, a, h) : stormSky(sky, land, a, h);
   vec2 q = p - vec2(.5, -uBlock.y*.5), hs = vec2(.5, uBlock.y*.5); float r = length(q), d = length(max(abs(q) - hs, 0.));

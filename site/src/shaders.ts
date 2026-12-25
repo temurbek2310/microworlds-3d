@@ -197,7 +197,7 @@ void main(){
 // seed: x size, y sideways phase, z shade, w start time
 export const dotVert = /* glsl */ `
 attribute vec4 seed; attribute vec3 vel; uniform float uTime; uniform float uPx; uniform float uPeriod; uniform float uLive; uniform float uGravity; uniform float uDrift; uniform vec2 uSize; uniform float uPuff; uniform float uInside; uniform float uGround;
-varying float vLife; varying vec4 vSeed; varying float vShow; varying vec2 vDir; varying float vBase;
+varying float vLife; varying vec4 vSeed; varying float vShow; varying vec2 vDir; varying float vBase; varying float vSize;
 void main(){
   float t = fract(seed.w + uTime / uPeriod) * uPeriod; vLife = t / uLive; vSeed = seed;
   // a few large ones among many small ones, and the large (near) ones move faster
@@ -214,10 +214,10 @@ void main(){
   vec2 go = ahead.xy/ahead.w - gl_Position.xy/gl_Position.w; vDir = normalize(vec2(go.x, -go.y) + 1e-5);
   float px = uPx * mix(uSize.x, uSize.y, sqrt(vLife)) * mix(.6 + 1.7*big, .6 + .8*seed.x, uPuff) / -v.z;
   vBase = (p.y - uGround) * uPx / (px * -v.z);
-  vShow *= min(1., px / 2.); gl_PointSize = max(px, 2.); // below two pixels, fade rather than flicker
+  vShow *= min(1., px / 3.); vSize = max(px, 3.); gl_PointSize = max(px, 3.); // below three pixels, fade rather than flicker
 }`;
 export const dotFrag = /* glsl */ `
-precision highp float; ${noise} varying float vLife; varying vec4 vSeed; varying float vShow; varying vec2 vDir; varying float vBase;
+precision highp float; ${noise} varying float vLife; varying vec4 vSeed; varying float vShow; varying vec2 vDir; varying float vBase; varying float vSize;
 uniform float uTime; uniform float uAlpha; uniform vec4 uFrom; uniform vec4 uTo; uniform float uPuff; uniform float uStreak;
 void main(){
   vec2 q = (gl_PointCoord - .5) * 2.; vec4 c = mix(uFrom, uTo, vLife); float a;
@@ -227,7 +227,7 @@ void main(){
     a *= smoothstep(0., .18, vLife) * smoothstep(1., .35, vLife);
     a *= smoothstep(-.02, .16, vBase + (.5 - gl_PointCoord.y) * .92); // rests on the surface, never hangs below it
   } else { // short soft streak along its own path
-    float along = dot(q, vDir), across = dot(q, vec2(-vDir.y, vDir.x)) * uStreak;
+    float along = dot(q, vDir), across = dot(q, vec2(-vDir.y, vDir.x)) * clamp(vSize*.4, 1., uStreak); // never thinner than a pixel
     a = exp(-3.2 * (along*along + across*across)) * smoothstep(0., .1, vLife) * smoothstep(1., .6, vLife) * (.45 + .55*vSeed.z);
   }
   if (a < .004) discard;

@@ -25,7 +25,8 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // every material hands over finished screen colours
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  let sharp = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(sharp);
+  // drawn finer than the screen and shrunk to fit: this is what keeps small leaves and stones from flickering in motion
+  const least = Math.max(Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio * 1.4, 2)); let sharp = Math.max(least, Math.min(devicePixelRatio * 1.6, 2.2)); renderer.setPixelRatio(sharp);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
   const time = { value: 0 }, px = { value: 1000 };
   const shot: Shot = await fetch(`${import.meta.env.BASE_URL}worlds/camera.json`).then((r) => r.json());
@@ -71,7 +72,7 @@ async function start() {
   let zoom = 1, zoomTo = 1;
   const UNIT_FOV = Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)) / 309.4; // tangent per poster unit
   function fit() {
-    const w = innerWidth, h = innerHeight, s = renderer.getPixelRatio() / 2; renderer.setSize(w, h, false); air.setSize(Math.ceil(w * s), Math.ceil(h * s)); camera.aspect = w / h;
+    const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio, 2) / 2; renderer.setSize(w, h, false); air.setSize(Math.ceil(w * s), Math.ceil(h * s)); camera.aspect = w / h;
     const unitsTall = Math.max(556, (430 * h) / w); // poster units visible top to bottom
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(UNIT_FOV * unitsTall / 2));
     document.documentElement.style.setProperty('--u', `${h / unitsTall}px`);
@@ -157,9 +158,9 @@ async function start() {
   let before = performance.now(), frozen = false, slow = 0, count = 0;
   // If a device cannot keep up, draw slightly fewer pixels instead of stuttering.
   function pace(ms: number) {
-    if (document.hidden || ms > 250 || sharp <= 1) { slow = count = 0; return; }
+    if (document.hidden || ms > 250 || sharp <= least) { slow = count = 0; return; }
     count++; if (ms > 24) slow++;
-    if (count === 60) { if (slow > 36) { sharp = Math.max(1, sharp * 0.8); renderer.setPixelRatio(sharp); fit(); } slow = count = 0; }
+    if (count === 60) { if (slow > 36) { sharp = Math.max(least, sharp * 0.85); renderer.setPixelRatio(sharp); fit(); } slow = count = 0; }
   }
   function frame(t: number) {
     if (!frozen && now && !incoming) pace(t - before);
@@ -169,7 +170,7 @@ async function start() {
       const k = 1 - Math.exp(-dt * 9); yaw += (yawTo - yaw) * k; tilt += (tiltTo - tilt) * k; zoom += (zoomTo - zoom) * k;
       // left alone, the view strolls slowly all the way around the block
       const idle = !held && t - last > 6000 && !calm.matches;
-      stroll += ((idle ? 0.11 : 0) - stroll) * (1 - Math.exp(-dt * (idle ? 0.8 : 6))); yawTo += stroll * dt;
+      stroll += ((idle ? 0.07 : 0) - stroll) * (1 - Math.exp(-dt * (idle ? 0.8 : 6))); yawTo += stroll * dt;
       storm(time.value);
     }
     if (incoming) {

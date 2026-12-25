@@ -34,7 +34,7 @@ export class Part {
     const mesh = new THREE.InstancedMesh(h, this.kit.skin(skin), all.length), c = new THREE.Color(); all.forEach((p, i) => { mesh.setMatrixAt(i, matrix(p)); mesh.setColorAt(i, p.tint ? c.setRGB(...p.tint) : c.setRGB(1, 1, 1)); });
     mesh.frustumCulled = false; this.dress(mesh, skin); this.group.add(mesh); return this;
   }
-  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = true; if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; }
+  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = !(s.calm && !s.quiet); if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; }
   async finish() {
     for (const [skin, b] of this.buckets) { await this.kit.rest(); const g = new THREE.BufferGeometry(), join = (a: number[][], w: number) => { const out = new Float32Array(b.n * w); let o = 0; for (const p of a) { out.set(p, o); o += p.length; } return new THREE.BufferAttribute(out, w); };
       g.setAttribute('position', join(b.pos, 3)); g.setAttribute('normal', join(b.nor, 3)); g.setAttribute('aLoc', join(b.loc, 3)); g.setAttribute('aX', join(b.x, 1)); g.setAttribute('color', join(b.col, 3));
@@ -57,12 +57,13 @@ export type LandOf = {
   h: (x: number, z: number) => number; n?: number; skin: Skin; col?: (x: number, z: number, y: number, steep: number) => RGB; wall: Skin;
   dent?: (side: number, s: number, y: number) => number; // hollows in the cut faces
   cut?: (side: number, s: number, y: number) => boolean; // holes right through
+  chip?: (x: number, y: number, z: number) => [number, number]; // pieces broken off the edges: how far each point is pushed in
   top?: boolean; rough?: number; wallCol?: (x: number, y: number, z: number, deep: number) => RGB; rows?: number;
 };
 export type WaterOf = { y: number; skin: Skin; side: Skin; h: (x: number, z: number) => number; n?: number; tint?: (x: number, z: number, deep: number) => RGB; sideTint?: (deep: number) => RGB; where?: (x: number, z: number) => boolean };
 
 export class Kit extends Part {
-  readonly movers: ((t: number) => void)[] = []; readonly tops: Record<string, P3> = {}; readonly extras: THREE.Object3D[] = []; sun: Sun = {}; exposure = 1;
+  readonly movers: ((t: number) => void)[] = []; readonly tops: Record<string, P3> = {}; readonly extras: THREE.Object3D[] = []; sun: Sun = {}; exposure = 1; still = false; // still: nothing that moves throws a shadow worth redrawing
   private skins = new Map<Skin, THREE.Material>(); private since = performance.now(); readonly own: { dispose(): void }[] = [];
   height: (x: number, z: number) => number = () => 0;
   constructor(readonly shared: Shared, readonly place: Place | null, readonly alpha: { value: number }, readonly facing: { yaw: number }, readonly hurry: () => boolean) { super(null as unknown as Kit); (this as { kit: Kit }).kit = this; }
@@ -91,7 +92,7 @@ export class Kit extends Part {
       const across = side % 2 ? n : m, len = side % 2 ? 1 : D, p: number[] = [], t: number[] = [], X: number[] = [], c: number[] = [], out: P3 = side === 0 ? [-1, 0, 0] : side === 1 ? [0, 0, 1] : side === 2 ? [1, 0, 0] : [0, 0, -1];
       for (let i = 0; i <= across; i++) { const s = i / across, x = side === 0 ? 0 : side === 2 ? 1 : side === 1 ? s : 1 - s, z = side === 1 ? 0 : side === 3 ? -D : side === 0 ? -D + s * D : -s * D, top = Y(Math.round(x * n), Math.round((-z / D) * m));
         for (let j = 0; j <= R; j++) { const f = Math.pow(j / R, 1.25), yy = top + (-H - top) * f, deep = top - yy, edge = Math.min(1, Math.min(s, 1 - s) * len * 30) * Math.min(1, deep * 40) * Math.min(1, (yy + H) * 40), d = edge * ((fbm(x * 9 + side * 3, yy * 11, z * 9, 3) * rough * 2) + (o.dent ? o.dent(side, s * len, yy) : 0));
-          p.push(x - out[0] * d, yy, z - out[2] * d); X.push(deep); if (o.wallCol) c.push(...o.wallCol(x, yy, z, deep));
+          const q = o.chip?.(x, yy, z); p.push(x - out[0] * d + (q ? q[0] : 0), yy, z - out[2] * d + (q ? q[1] : 0)); X.push(deep); if (o.wallCol) c.push(...o.wallCol(x, yy, z, deep));
           if (i && j && !(o.cut && o.cut(side, (s - 0.5 / across) * len, yy + (0.5 * (H + top)) / R))) { const k = i * (R + 1) + j; t.push(k - R - 2, k - R - 1, k - 1, k - 1, k - R - 1, k); } } await this.rest(); }
       const g = raw(p, t); g.setAttribute('aX', new THREE.Float32BufferAttribute(X, 1)); if (o.wallCol) g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); this.add(o.wall, g);
     }

@@ -99,3 +99,25 @@ export function high(u: number, v: number, g: P3) { const d = FW.clone().multipl
 /** The same, read straight off the measured drawings (left picture; take 960 off for the right one). */
 export const spot = (px: number, py: number, y = 0) => at(310 + px / 2, 10 + py / 2, y);
 export const tall = (px: number, py: number, g: P3) => high(310 + px / 2, 10 + py / 2, g);
+const EY: P3 = [EYE.x, EYE.y, EYE.z], ray = (u: number, v: number): P3 => { const d = FW.clone().multiplyScalar(F).addScaledVector(RT, u - 550).addScaledVector(UPV, 309.4 - v); return [d.x, d.y, d.z]; };
+/** Where the line of sight through u, v meets the plane x (0), y (1) or z (2) = val. */
+export const onPlane = (u: number, v: number, axis: 0 | 1 | 2, val: number): P3 => { const d = ray(u, v), t = (val - EY[axis]) / d[axis]; return [EY[0] + d[0] * t, EY[1] + d[1] * t, EY[2] + d[2] * t]; };
+/** How far from the painter a point is, and the point seen at u, v that far away. */
+export const farness = (p: P3) => new THREE.Vector3(...p).sub(EYE).dot(FW);
+export const seenAt = (u: number, v: number, far: number): P3 => { const d = ray(u, v); return [EY[0] + (d[0] * far) / F, EY[1] + (d[1] * far) / F, EY[2] + (d[2] * far) / F]; };
+/** Where a point lands in the painting. */
+export const inPicture = (x: number, y: number, z: number): [number, number] => { const a = x - EY[0], b = y - EY[1], c = z - EY[2], w = a * FW.x + b * FW.y + c * FW.z; return [550 + (F * (a * RT.x + b * RT.y + c * RT.z)) / w, 309.4 - (F * (a * UPV.x + b * UPV.y + c * UPV.z)) / w]; };
+/** One painted unit in block widths, at a distance. */
+export const unit = (far: number) => far / F;
+/** The direction that runs across the picture, as a turn about the upright axis. */
+export const ACROSS = Math.atan2(-RT.z, RT.x);
+
+/** A smooth land surface through measured points x, y, z. */
+export function relief(pts: P3[], cells = 72) {
+  const n = pts.length, m = n + 3, U = (r2: number) => (r2 < 1e-12 ? 0 : 0.5 * r2 * Math.log(r2)), A = Array.from({ length: m }, () => new Float64Array(m + 1));
+  for (let i = 0; i < n; i++) { const [x, y, z] = pts[i]; for (let j = 0; j < n; j++) A[i][j] = U((x - pts[j][0]) ** 2 + (z - pts[j][2]) ** 2); A[i][i] += 2e-4; A[i][n] = A[n][i] = 1; A[i][n + 1] = A[n + 1][i] = x; A[i][n + 2] = A[n + 2][i] = z; A[i][m] = y; }
+  for (let c = 0; c < m; c++) { let p = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / A[c][c]; if (f) for (let k = c; k <= m; k++) A[r][k] -= f * A[c][k]; } }
+  const w = A.map((r, i) => r[m] / r[i]), at = (x: number, z: number) => { let s = w[n] + w[n + 1] * x + w[n + 2] * z; for (let i = 0; i < n; i++) s += w[i] * U((x - pts[i][0]) ** 2 + (z - pts[i][2]) ** 2); return s; };
+  const g = new Float32Array((cells + 1) ** 2); for (let j = 0; j <= cells; j++) for (let i = 0; i <= cells; i++) g[j * (cells + 1) + i] = at(i / cells, (-j / cells) * D);
+  return (x: number, z: number) => { const a = clamp(x) * cells, b = clamp(-z / D) * cells, i = Math.min(cells - 1, Math.floor(a)), j = Math.min(cells - 1, Math.floor(b)), k = j * (cells + 1) + i; return mix(mix(g[k], g[k + 1], a - i), mix(g[k + cells + 1], g[k + cells + 2], a - i), b - j); };
+}

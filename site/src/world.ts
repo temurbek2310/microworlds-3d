@@ -75,7 +75,7 @@ export class World {
     w.env = surround(renderer, top, side, [sun[0] * 0.9, sun[1] * 0.9, sun[2] * 0.9], down, dir); shared.expose.value = kit.exposure;
     for (const m of kit.materials()) { const q = m as THREE.MeshStandardMaterial; q.envMap = w.env.texture; q.envMapIntensity *= s.fill ?? 1; }
     const l = (w.light = new THREE.DirectionalLight(new THREE.Color(...sun), s.power ?? 3.2)); l.position.set(0.5 + dir.x * 3, 0.05 + dir.y * 3, -0.53 + dir.z * 3); l.target.position.set(0.5, 0.05, -0.53); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; l.shadow.bias = -0.0012; l.shadow.normalBias = 0.006; l.shadow.radius = s.soft ?? 2.2;
-    const cam = l.shadow.camera; cam.left = cam.bottom = -1.0; cam.right = cam.top = 1.0; cam.near = 1.4; cam.far = 4.8; w.group.add(l, l.target, kit.group); w.movers = kit.movers; w.lively = kit.movers.length > 0;
+    const cam = l.shadow.camera; cam.left = cam.bottom = -1.0; cam.right = cam.top = 1.0; cam.near = 1.4; cam.far = 4.8; w.group.add(l, l.target, kit.group); w.movers = kit.movers; w.lively = kit.movers.length > 0 && !kit.still;
     w.scatter([...(place?.dots ?? DOTS[id] ?? [])].map((d) => ({ ...d, from: d.from.map((f) => (typeof f === 'string' ? kit.tops[f] ?? [0.5, 0.2, -0.5] : f)) })), shot.H, time, px);
     return w;
   }

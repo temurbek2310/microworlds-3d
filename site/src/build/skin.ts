@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Materials worked out in the shader: no pictures. Every surface is real matter that reacts to light.
 export type Skin = {
-  k?: 'plain' | 'rock' | 'wall' | 'grain' | 'wood' | 'brick' | 'leaf' | 'snow' | 'facade' | 'metal' | 'lava' | 'tiles' | 'pixel' | 'water' | 'bark' | 'cloth' | 'crystal';
+  k?: 'plain' | 'rock' | 'wall' | 'grain' | 'wood' | 'brick' | 'leaf' | 'snow' | 'facade' | 'metal' | 'lava' | 'tiles' | 'pixel' | 'water' | 'bark' | 'cloth' | 'crystal' | 'crag' | 'surf';
   c: THREE.ColorRepresentation; c2?: THREE.ColorRepresentation; c3?: THREE.ColorRepresentation; // main, second (hollows, joints), accent
   size?: number; // how large the pattern is, 1 = usual
   bump?: number; rough?: number; metal?: number; glow?: THREE.ColorRepresentation; power?: number; clear?: number; two?: boolean; sway?: number;
@@ -10,9 +10,10 @@ export type Skin = {
   flat?: number; // cut faces: how strongly it is bedded, 1 = none
   vein?: [colour: THREE.ColorRepresentation, amount: number]; // light in the cracks
   grid?: [across: number, up: number, lit: number, frame: number]; // facades: window width and height, share of lit ones, frame thickness
-  env?: number; stand?: boolean; quiet?: boolean; // stand: planks run upwards; quiet: throws no shadow
+  env?: number; calm?: boolean; stand?: boolean; quiet?: boolean; // calm: fine detail melts away before it gets smaller than a pixel, so nothing flickers in motion
+  // stand: planks run upwards; quiet: throws no shadow
 };
-const KINDS = ['plain', 'rock', 'wall', 'grain', 'wood', 'brick', 'leaf', 'snow', 'facade', 'metal', 'lava', 'tiles', 'pixel', 'water', 'bark', 'cloth', 'crystal'];
+const KINDS = ['plain', 'rock', 'wall', 'grain', 'wood', 'brick', 'leaf', 'snow', 'facade', 'metal', 'lava', 'tiles', 'pixel', 'water', 'bark', 'cloth', 'crystal', 'crag', 'surf'];
 
 // Four kinds of noise worked out once by the graphics card, so that surfaces only have to look them up.
 let cloud: THREE.WebGL3DRenderTarget | null = null;
@@ -56,8 +57,14 @@ vec3 pattern(vec3 c){
   if (uLayD.y > 0.) { float t = smoothstep(-.004, .004, d - uLayD.y); col = mix(col, uLay[1].rgb, t); g = mix(g, uLayG.y, t); }
   if (uLayD.z > 0.) { float t = smoothstep(-.004, .004, d - uLayD.z); col = mix(col, uLay[2].rgb, t); g = mix(g, uLayG.z, t); }
   if (uLayD.w > 0.) { float t = smoothstep(-.004, .004, d - uLayD.w); col = mix(col, uLay[3].rgb, t); g = mix(g, uLayG.w, t); }
+  if (uGrid.z > .5) col *= vColor.rgb; // painted by place
   vec3 qq = q + (w - .5)*vec3(.0, .10, .0)*uPat.w; float a = fb(qq*11.), r = rg(qq*8. + a), f = fb(qq*70.), e = fb(vPlace*150.), crack = smoothstep(.022, .0, abs(fb(q*5.5 + a*.35) - .5)) * smoothstep(.45, .62, w2*.5 + a*.5);
   c = col * (.55 + .7*a + .45*f) * (.8 + .5*e); c = mix(c, uC3*c*2.2, smoothstep(.52, .7, fb(vPlace*vec3(6., 6.*uPat.w, 6.) + 31.))*.45); c *= 1. - .55*crack; pH = r*.008 + f*.005 + e*.0018 - crack*.004; pR = .05;
+  if (uGrid.z > .5) { // rugged: grainy broken rock, down-streaks near the top, thin branching cracks
+    float px = max(fwidth(vPlace.x) + fwidth(vPlace.z), fwidth(vPlace.y)), vis = 1. - smoothstep(.0025, .009, px); vec3 v = vPlace; float wa = fb(v*13. + 2.), k1 = rg(v*vec3(21., 17., 21.) + wa*1.5), f2 = fb(v*vec3(105., 85., 105.) + wa*2.), gr = fb(v*260.), sk = fb(v*vec3(75., 7., 75.) + 5.);
+    float n1a = abs(fb(v*vec3(6.5, 5., 6.5) + (wa - .5)*1.6) - .5), n2a = abs(fb(v*vec3(15., 11., 15.) + 9. + (f2 - .5)*.7) - .5), ck = max(smoothstep(.016, .001, n1a)*smoothstep(.38, .5, fb(v*11. + 70.)), .85*smoothstep(.02, .001, n2a)*smoothstep(.42, .54, fb(v*9. + 40.)));
+    float body = smoothstep(.05, .95, .5 + (f2 - .5)*1.15 + (k1 - .35)*.4 + (gr - .5)*1.5*vis + (sk - .5)*.6*smoothstep(.2, .02, vX)); c = col*mix(.95, 3.1, body)*(1. - .86*ck)*(.7 + .6*smoothstep(.3, .7, fb(v*8. + 17.)));
+    pH = (k1*.007 + f2*.0055 + gr*.0012)*vis; }
   if (g > .01) { float m = fb(vPlace*vec3(16., 20., 16.) + vec3(0., -uTime*.05, uTime*.03)), k = smoothstep(.40, .62, m + g*.12); pE += mix(vec3(.55, .05, .0), vec3(1., .62, .16), k) * uGlowC.rgb * g * (.25 + 1.6*k); c *= .5; }
   if (uVein.a > 0.) { float v = abs(fb(vPlace*vec3(5., 3.4, 5.) + w2*.5) - .5), v2 = abs(fb(vPlace*vec3(13., 8., 13.) + a*.5) - .5), on = smoothstep(.72 - uVein.a*.5, .86 - uVein.a*.5, fb(vPlace*4.5 + 60.)); float k = (smoothstep(.034, .0, v) + .6*smoothstep(.028, .0, v2)) * on; pE += uVein.rgb * k * (1.5 + .7*sin(uTime*.9 + w*18.)); c *= 1. - .6*min(1., k); }
 #elif KIND == 3
@@ -71,6 +78,8 @@ vec3 pattern(vec3 c){
   // laid stone
   vec2 u = faceUv(fn) / s * vec2(26., 42.); float row = floor(u.y); u.x += h1(vec2(row, 1.))*.8 + mod(row, 2.)*.5; vec2 id = vec2(floor(u.x), row), f = fract(u); float wob = fb(vLoc*60./s)*.16, fw = min(1., max(fwidth(vLoc.x + vLoc.z), fwidth(vLoc.y))/s*42.), m = mix(smoothstep(.02 + wob*.5 - fw*.2, .16 + wob*.5 + fw*.2, min(min(f.x, 1. - f.x)*1.5, min(f.y, 1. - f.y))), .82, smoothstep(.3, .9, fw)), n = fb(p*70.), t = h1(id);
   c = mix(c, uC3, step(.72, t)*.55) * (.68 + .5*t) * (.72 + .55*n); c = mix(uC2*(.6 + .6*n), c, m); c *= .72 + .5*fb(vLoc*vec3(9., 4., 9.)/s); pH = m*.0035*s + n*.003*s; pR = .03;
+#elif KIND == 6 && defined(CALM)
+  float a = n1(p*70.), d = fb(p*14.); c = mix(uC2, c, .55 + .45*smoothstep(.3, .75, a*.4 + d*.7)); c *= .82 + .3*a;
 #elif KIND == 6
   // leaves
   float a = n1(p*70.), b = n1(p*160.), d = fb(p*14.); c = mix(uC2, c, smoothstep(.3, .75, a*.6 + d*.5)); c = mix(c, uC3, smoothstep(.7, .95, b)*.6); c *= .6 + .7*b; pH = (a*.006 + b*.003)*s;
@@ -102,6 +111,19 @@ vec3 pattern(vec3 c){
   float w = sin(p.x*900.)*sin(p.y*900.)*.5 + .5, f = fb(p*18.); c = mix(uC2, c, .3 + .7*f)*(.9 + .12*w); pH = f*.002;
 #elif KIND == 16
   float f = fb(p*vec3(16., 5., 16.)), v = rg(p*11. + f), e = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.); c = mix(uC2, c, .35 + .65*f); c = mix(c, uC3, v*.4); pE += uGlowC.rgb*(uGlowC.a*(.25 + .55*v + .9*e)*(.85 + .15*sin(uTime*.8 + f*9.))); pR = (f - .5)*.12; pH = v*.0012;
+#elif KIND == 17
+  // sea-worn rock: tilted beds, black clefts, orange weathering near the waterline; vX = height within the stone
+  float a = fb(p*11.), f = fb(p*95.), e2 = fb(p*230.), st = rg(p*vec3(9., 42., 9.) + a*1.6), fl = rg(p*vec3(52., 7., 52.) + a), cr = max(smoothstep(.035, .004, abs(fb(p*vec3(13., 20., 13.) + a*.5) - .5)), .8*smoothstep(.03, .003, abs(fb(p*vec3(34., 26., 34.) + 7.) - .5)));
+  float bed = mix(st, fl, uPat.w), low = 1. - smoothstep(.0, uGrid.x, vPlace.y + (a - .5)*.05), wet = 1. - smoothstep(-.002, .011, vPlace.y + (f - .5)*.008);
+  c = mix(c, uC3, clamp(low*(.35 + .9*a) + smoothstep(.55, .72, fb(p*6. + 20.))*.45, 0., 1.)); c *= mix(.12 + 1.0*f + .75*e2 + .3*a, .52 + .5*f + .35*e2 + .15*a, uGrid.y); cr *= 1. - .9*uGrid.y;
+  float dk = mix(smoothstep(.1, .52, bed*.75 + a*.3 + f*.12), smoothstep(.02, .34, fl*.8 + a*.3), uGrid.y); c = mix(uC2*(.6 + .8*f), c, dk); c = mix(c, vec3(.75, .68, .62)*vColor.rgb, smoothstep(.62, .8, bed*.6 + e2*.5)*.4*smoothstep(-.1, .5, vX)); c *= (1. - .8*cr) * mix(.3, 1., smoothstep(-.75, .25, vX + (a - .5)*.5)) * mix(1., .38, wet);
+  float fp = length(fwidth(vPlace)), near = 1. - smoothstep(.0004, .0020, fp); f *= mix(.25, 1., near); e2 *= near;
+  pH = (.18 + .82*near)*(bed*.0075*(1. - .7*uGrid.y) + f*.0045 + e2*.0022 - cr*.006*(1. - uGrid.y))*s; pR = -.5*wet;
+#elif KIND == 18
+  // open sea in wind: short crests across the view; vColor = foam, green shallows, turquoise shallows
+  vec2 w = vec2(dot(vPlace.xz, vec2(.65, .76)), dot(vPlace.xz, vec2(.76, -.65))); float t = uTime, a = fb(vec3(w*vec2(9., 14.) + vec2(t*.12, -t*.2), t*.12)), b = fb(vec3(w*vec2(38., 78.) + a*3.5 + vec2(-t*.3, t*.9), t*.35)), g = fb(vec3((w + w.yx*vec2(.3, -.2))*vec2(120., 190.) + vec2(t*.6, -t*1.6), t*.5)), h = b*.55 + g*.45;
+  float vis = 1. - smoothstep(.004, .02, fwidth(w.y)); h = mix(.5, h, .25 + .75*vis); c = uC2_*mix(.28, 1.75, smoothstep(.3, .72, h)); float wd = fb(vec3(vPlace.xz*34., 3.) + b*.7); c = mix(c, uGlowC.rgb*mix(.18, 2.1, smoothstep(.33, .72, wd*.65 + h*.4)), vColor.g*(.55 + .45*a)); c = mix(c, uC3_*(.6 + .85*h), vColor.b); c = mix(c, vec3(.42, .62, .72), smoothstep(.62, .78, h)*.55*(1. - vColor.b*.5));
+  float lace = fb(vec3(w*vec2(30., 42.) + vec2(t*.10, -t*.34) + a*4., t*.16))*.42 + fb(vec3(w.yx*vec2(120., 85.) + vec2(t*.2, -t*.7) + a*6., t*.3))*.58, k = vColor.r*(.92 + .1*sin(t*.9 + a*12.)), th = mix(.74, .30, pow(k, .8)), foam = smoothstep(th, th + .2, lace); c = mix(c, vec3(.42, .62, .70)*(.6 + .8*g), k*.4); c = mix(c, vec3(.80, .90, .96)*(.45 + .85*g), foam*.96); pA = mix(mix(1., .8, vColor.b), 1.1, foam); pH = (b*.0075 + g*.0035)*uPat.y*vis; pR = foam*.6;
 #endif
   return max(c, 0.);
 }
@@ -109,25 +131,37 @@ vec3 nudge(vec3 at, vec3 n, float h){ vec3 a = dFdx(at), b = dFdy(at), r1 = cros
 
 export type Shared = { time: { value: number }; wipe: { value: THREE.Vector2 }; strike: { value: number }; expose: { value: number }; env: THREE.Texture | null; cloud: THREE.Texture };
 const col = (c: THREE.ColorRepresentation | undefined, d: THREE.ColorRepresentation) => new THREE.Color(c ?? d);
+/** One slow breeze for everything that grows. It crosses the block as a wave, swells and dies away, and leans each plant from its root (aX: 0 at the root, 1 at the tip).
+ *  How far depends on the plant's height, with a ceiling, so big fronds only stir. */
+const BREEZE = `#ifdef USE_INSTANCING
+ if (uPat.z > 0.) {
+  vec2 dir = vec2(.88, .47); float along = dot(root.xz, dir), own = fract(sin(dot(root.xz, vec2(127.1, 311.7)))*43758.5453)*1.4;
+  float swell = .6 + .4*sin(uTime*.27 - along*2.6), lean = (.25 + .55*sin(uTime*1.05 - along*5.5 + own) + .2*sin(uTime*1.9 - along*9. + own*2.))*swell, side = .22*sin(uTime*1.35 + root.x*8. - root.z*6. + own)*swell;
+  float far = min(length(instanceMatrix[1].xyz)*.14, .0045)*uPat.z*aX; vec3 push = vec3(dir.x*lean - dir.y*side, 0., dir.y*lean + dir.x*side)*far;
+  mat3 im = mat3(instanceMatrix); transformed += (push*im)/vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
+ }
+#endif`;
 export function paint(s: Skin, g: Shared) {
   const k = s.k ?? 'plain', c = col(s.c, 0xffffff), c2 = s.c2 !== undefined ? col(s.c2, 0) : c.clone().multiplyScalar(0.45), c3 = s.c3 !== undefined ? col(s.c3, 0) : c.clone().multiplyScalar(1.3), glow = col(s.glow, 0), vec = (q: THREE.Color, w: number) => new THREE.Vector4(q.r, q.g, q.b, w), lay = s.layers ?? [[0, s.c]], at = (i: number) => lay[i];
   const m = new THREE.MeshStandardMaterial({ color: k === 'wall' ? 0xffffff : c, roughness: s.rough ?? (k === 'water' ? 0.12 : k === 'metal' ? 0.42 : k === 'crystal' ? 0.12 : 0.9), metalness: s.metal ?? (k === 'metal' ? 0.85 : 0), vertexColors: true, side: s.two ? THREE.DoubleSide : THREE.FrontSide, transparent: s.clear !== undefined, opacity: s.clear ?? 1, envMap: g.env, envMapIntensity: s.env ?? 1, depthWrite: s.clear === undefined });
-  m.defines = { ...m.defines, KIND: KINDS.indexOf(k) };
-  const u = { uCloud: { value: g.cloud }, uTime: g.time, uWipe: g.wipe, uStrike: g.strike, uExpose: g.expose, uC2_: { value: c2 }, uC3_: { value: c3 }, uPat: { value: new THREE.Vector4(s.size ?? 1, s.bump ?? 1, s.sway ?? 0, k === 'wall' ? s.flat ?? 2.5 : k === 'pixel' ? s.flat ?? 14 : s.flat ?? (k === 'metal' ? 0.4 : k === 'water' ? 1 : 0)) }, uGrid: { value: new THREE.Vector4(...(s.grid ?? (k === 'wood' ? [45, 0, 0, 0] : [0.02, 0.02, 0, 0.3]))) }, uGlowC: { value: vec(glow, s.power ?? 1) },
+  m.defines = { ...m.defines, KIND: KINDS.indexOf(k), ...(s.calm ? { CALM: '' } : {}) };
+  const u = { uCloud: { value: g.cloud }, uTime: g.time, uWipe: g.wipe, uStrike: g.strike, uExpose: g.expose, uC2_: { value: c2 }, uC3_: { value: c3 }, uPat: { value: new THREE.Vector4(s.size ?? 1, s.bump ?? 1, s.sway ?? (k === 'leaf' ? 1 : 0), k === 'wall' ? s.flat ?? 2.5 : k === 'pixel' ? s.flat ?? 14 : s.flat ?? (k === 'metal' ? 0.4 : k === 'water' ? 1 : 0)) }, uGrid: { value: new THREE.Vector4(...(s.grid ?? (k === 'wood' ? [45, 0, 0, 0] : [0.02, 0.02, 0, 0.3]))) }, uGlowC: { value: vec(glow, s.power ?? 1) },
     uLay: { value: [0, 1, 2, 3].map((i) => vec(col(at(i)?.[1], s.c), 1)) }, uLayD: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => at(i)?.[0] ?? 0)) }, uLayG: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => at(i)?.[2] ?? 0)) }, uVein: { value: vec(col(s.vein?.[0], 0), s.vein?.[1] ?? 0) } };
   m.onBeforeCompile = (p) => {
     Object.assign(p.uniforms, u);
     p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLoc; attribute float aX; varying vec3 vLoc; varying vec3 vPlace; varying float vX; uniform float uTime; uniform vec4 uPat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vLoc = aLoc; vX = aX;\n#ifdef USE_INSTANCING\n vLoc = vLoc*length(instanceMatrix[0].xyz) + instanceMatrix[3].xyz*3.; vec3 root = instanceMatrix[3].xyz;\n#else\n vec3 root = aLoc*.5;\n#endif\n if (uPat.z > 0.) { float g = sin(uTime*1.3 + root.x*9. + root.z*7.)*.6 + sin(uTime*2.7 + root.x*21. - root.z*15.)*.4; transformed.xz += vec2(g, g*.6)*aX*uPat.z; }')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vLoc = aLoc; vX = aX;\n#ifdef USE_INSTANCING\n vLoc = vLoc*length(instanceMatrix[0].xyz) + instanceMatrix[3].xyz*3.; vec3 root = instanceMatrix[3].xyz;\n#else\n vec3 root = aLoc*.5;\n#endif\n' + BREEZE)
       .replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 q = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n q = instanceMatrix*q;\n#endif\n vPlace = (modelMatrix*q).xyz; }');
     p.fragmentShader = p.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + HEAD)
       .replace('#include <colorspace_fragment>', '{ vec3 x = max(gl_FragColor.rgb*uExpose, 0.); x = (x*(2.51*x + .03))/(x*(2.43*x + .59) + .14); gl_FragColor.rgb = pow(clamp(x, 0., 1.), vec3(1./2.2)); }')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uWipe.y != 0.) { float d = vPlace.x + vPlace.z + (fb(vec3(vPlace.xy*6. + vPlace.z*5., 1.)) - .5)*.16 - uWipe.x; if (d*uWipe.y > 0.) discard; }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = pattern(diffuseColor.rgb); diffuseColor.a = min(1., diffuseColor.a*pA);')
+      // leaves are lit alike from both sides, or each one blinks as it turns past the eye
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + (s.calm && k === 'leaf' ? '\n normal = normalize(normalize(vNormal) + 1.1*(viewMatrix*vec4(0., 1., 0., 0.)).xyz);' : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + pR, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = clamp(metalnessFactor + pM, 0., 1.);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = nudge(-vViewPosition, normal, pH*uPat.y);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pE' + (k === 'plain' || k === 'metal' || k === 'cloth' || k === 'leaf' || k === 'grain' || k === 'pixel' || k === 'rock' || k === 'bark' ? ' + uGlowC.rgb*uGlowC.a' : '') + ' + diffuseColor.rgb*uStrike;');
   };
-  m.customProgramCacheKey = () => 'mw' + k; return m;
+  m.customProgramCacheKey = () => 'mw' + k + (s.calm ? '~' : ''); return m;
 }

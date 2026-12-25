@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { type P3, D, at, bar, box, clamp, cloth, cyl, dice, facet, farness, fbm, inPicture, mix, onPlane, plate, raw, ridge, seenAt, step, tube, unit } from './shape';
+import { type P3, D, at, bar, box, clamp, cloth, cyl, dice, facet, farness, fbm, inPicture, mix, onPlane, plate, raw, seenAt, step, tube, unit } from './shape';
 import type { Kit, Put } from './kit';
 import { pebble, tuft } from './props';
-import { type Line, type UV, area, brink, each, facets, lay, own, ragged, read, rim, thin } from './a-kit';
+import { type Line, type UV, area, brink, each, facets, lay, own, ragged, read, rim, thin, tinted, worn } from './a-kit';
 
 // Ethereum Mine, modelled from the painting: every large stone of the entrance, the boulders, rails, cart and sign stand where they are painted.
 const LEFT: UV[] = [[361, 259], [368, 262], [374, 270], [382, 279], [395, 286], [410, 293], [425, 299], [445, 302], [462, 302], [472, 306], [479, 314], [486, 327], [505, 337], [530, 346], [548, 350], [560, 351], [572, 357]];
@@ -28,14 +28,6 @@ const TURF = /* glsl */ `
   // dark heather and wet gravel: vColor r = gravel, g = brightness
   vec3 v = vPlace; float px = dot1(), a = fb(v*11. + 3.), b = fb(v*60. + 8.); vec3 gr = crisp(v, px, 3.6); float t = clamp(.5 + (a - .5)*.7 + (b - .5)*.9 + gr.x*.9, 0., 1.);
   c = mix(uC1_*mix(.35, 1.7, t), uC2_*mix(.25, 1.4, t), smoothstep(.35, .65, vColor.r + (b - .5)*.5))*vColor.g; pH = b*.003 + gr.x*px*1.8; pR = .02;`;
-
-/** A great rounded block of stone, w x h x d, worn along its beds. */
-function worn(seed: number, w: number, h: number, d: number, detail = 9, hard = 6, rough = 1) {
-  const g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position, N = g.attributes.normal, m = Math.min(w, h, d), o = seed * 7.31, q = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-  const put = (n: THREE.Vector3, r: THREE.Vector3) => { const s = Math.pow(Math.pow(Math.abs(n.x), hard) + Math.pow(Math.abs(n.y), hard) + Math.pow(Math.abs(n.z), hard), -1 / hard), x = n.x * s * w * 0.5, y = n.y * s * h * 0.5, z = n.z * s * d * 0.5, k = m * rough * ((fbm(x * 12 + o, y * 16, z * 12, 2) - 0.5) * 0.46 + (ridge(x * 9 + o, y * 80 + x * 12, z * 9, 2) - 0.5) * 0.11); return r.set(x + n.x * k, y + n.y * k * 0.8, z + n.z * k); };
-  for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).normalize(); e.set(q.y, -q.x + 0.01, q.z * 0.3 + 0.2).cross(q).normalize(); f.copy(q).cross(e); put(q, A); put(B.copy(q).addScaledVector(e, 0.05).normalize(), B); put(C.copy(q).addScaledVector(f, 0.05).normalize(), C); B.sub(A); C.sub(A); B.cross(C).normalize(); if (B.dot(q) < 0) B.negate(); P.setXYZ(i, A.x, A.y, A.z); N.setXYZ(i, B.x, B.y, B.z); } return g;
-}
-const tinted = (g: THREE.BufferGeometry, c: P3) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 
 export async function mine(k: Kit) {
   k.sun = { ...k.sun, dir: [0.66, 0.74, 0.40], colour: '#efeafc', power: 3.3, fill: 0.95, up: '#a8a4c8', side: '#8a84a8', down: '#3a3450' };

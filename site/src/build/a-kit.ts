@@ -1,5 +1,5 @@
-import type * as THREE from 'three';
-import { type P3, D, at, clamp, dice, fbm, mix, onPlane } from './shape';
+import * as THREE from 'three';
+import { type P3, D, at, clamp, dice, farness, fbm, mix, onPlane, ridge, seenAt, unit } from './shape';
 import type { Kit } from './kit';
 import type { Skin } from './skin';
 
@@ -86,3 +86,19 @@ export const down = (l: UV[], y = 0): [number, number][] => l.map(([u, v]) => { 
 export const rim = (l: P3[], a: 0 | 2) => { const s = [...l].sort((p, q) => p[a] - q[a]); return (t: number) => { for (let i = 1; i < s.length; i++) if (t <= s[i][a]) return mix(s[i - 1][1], s[i][1], clamp((t - s[i - 1][a]) / (s[i][a] - s[i - 1][a] || 1e-6))); return s[s.length - 1][1]; }; };
 /** Screen colour (0..255) as light. */
 export const lin = (r: number, g: number, b: number): [number, number, number] => [(r / 255) ** 2.2, (g / 255) ** 2.2, (b / 255) ** 2.2];
+
+/* ---------- stones ---------- */
+/** A great rounded block of stone, w x h x d, worn along its beds. */
+export function worn(seed: number, w: number, h: number, d: number, detail = 9, hard = 6, rough = 1) {
+  const g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position, N = g.attributes.normal, m = Math.min(w, h, d), o = seed * 7.31, q = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  const put = (n: THREE.Vector3, r: THREE.Vector3) => { const s = Math.pow(Math.pow(Math.abs(n.x), hard) + Math.pow(Math.abs(n.y), hard) + Math.pow(Math.abs(n.z), hard), -1 / hard), x = n.x * s * w * 0.5, y = n.y * s * h * 0.5, z = n.z * s * d * 0.5, k = m * rough * ((fbm(x * 12 + o, y * 16, z * 12, 2) - 0.5) * 0.46 + (ridge(x * 9 + o, y * 80 + x * 12, z * 9, 2) - 0.5) * 0.11); return r.set(x + n.x * k, y + n.y * k * 0.8, z + n.z * k); };
+  for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).normalize(); e.set(q.y, -q.x + 0.01, q.z * 0.3 + 0.2).cross(q).normalize(); f.copy(q).cross(e); put(q, A); put(B.copy(q).addScaledVector(e, 0.05).normalize(), B); put(C.copy(q).addScaledVector(f, 0.05).normalize(), C); B.sub(A); C.sub(A); B.cross(C).normalize(); if (B.dot(q) < 0) B.negate(); P.setXYZ(i, A.x, A.y, A.z); N.setXYZ(i, B.x, B.y, B.z); } return g;
+}
+export const tinted = (g: THREE.BufferGeometry, c: P3) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+/** A stone filling a painted box (left, top, right, bottom), leaning by tilt, bedded in the ground h. */
+export function slabAt(h: (x: number, z: number) => number, u0: number, v0: number, u1: number, v1: number, tilt: number, deep: number, seed: number, o: { hard?: number; rough?: number; sink?: number; low?: number; detail?: number } = {}) {
+  const u = (u0 + u1) / 2, v = (v0 + v1) / 2, q: P3 = onPlane(u, v, 1, 0.03), e = unit(farness(q)), hh = (v1 - v0) * e * 0.78; for (let i = 0; i < 6; i++) { const p = onPlane(u, v, 1, q[1]); q[0] = clamp(p[0], 0.015, 0.985); q[2] = clamp(p[2], -D + 0.015, -0.015); q[1] = q[1] * 0.4 + 0.6 * (Math.max(o.low ?? -1, h(q[0], q[2])) + hh * (o.sink ?? 0.22)); }
+  const s = worn(seed, (u1 - u0) * e * 1.03, hh, deep, o.detail ?? 9, o.hard ?? 5, o.rough ?? 1.1); s.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, -0.86, -tilt)).setPosition(...q)); const P = s.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, clamp(P.getX(i)), P.getY(i), clamp(P.getZ(i), -D, 0)); return s;
+}
+/** Where the sight line through a painted spot meets the upright plane that faces us at p. */
+export function upright(u: number, v: number, p: P3): P3 { const a = new THREE.Vector3(...seenAt(u, v, 1)), d = new THREE.Vector3(...seenAt(u, v, 2)).sub(a), n = new THREE.Vector3(d.x, 0, d.z).normalize(), t = new THREE.Vector3(...p).sub(a).dot(n) / d.dot(n); return [a.x + d.x * t, a.y + d.y * t, a.z + d.z * t]; }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { type P3, D, H, bar, box, clamp, cloth, cyl, fbm, inPicture, mix, onPlane, ridge, spot, step, tall, turned } from './shape';
-import { type Kit, type Part, type RGB, blend, hue } from './kit';
+import { type Kit, type RGB, blend, hue } from './kit';
 import { clump, deck, hull, pebble } from './props';
 import type { Skin } from './skin';
 import { type UV, area, brink, each, facets, own, ragged, read, rim, slabAt, thin, tinted, upright, weather } from './a-kit';
-import { bed, cut, reef, swell } from './a-sea';
+import { bed, cut, float, reef, swell } from './a-sea';
 
 // Mediterranean, modelled from the painting: the ridge, the shore and the cliffs follow the painted lines; pines stand wherever the slope lets them.
 const PI = Math.PI, IRON: Skin = { k: 'metal', c: '#8b8f94' };
@@ -12,8 +12,6 @@ const LEFT: UV[] = [[361, 263], [368, 268], [374, 273], [381, 279], [395, 289], 
 const RIGHT: UV[] = [[572, 379], [590, 374], [610, 368], [630, 364], [650, 352], [670, 338], [690, 325], [705, 310], [718, 300], [735, 296]];
 const COAST: UV[] = [[340, 262], [366, 267], [380, 278], [400, 277.5], [417, 276], [428, 275], [440, 279], [455, 275], [480, 273], [500, 274], [520, 275], [540, 276], [560, 280], [578, 284.5], [600, 285], [620, 286], [632, 282], [655, 278.5], [650, 271], [646, 266], [672, 263], [673, 256], [664, 248], [640, 236], [560, 190], [440, 190]];
 const RIDGE: UV[] = [[372, 246], [395, 232], [410, 220], [430, 206], [445, 184], [460, 168], [476, 158], [492, 165], [505, 173], [520, 180], [533, 186], [545, 183], [560, 183], [575, 186], [590, 195], [605, 206], [622, 214], [636, 226], [648, 236]];
-/** Lifts and rocks something that floats. */
-const float = (k: Kit, p: Part, at: P3, roll: number, lift: number, speed: number, way = 0) => { const y = p.group.rotation.y; k.move((t) => { p.group.position.set(at[0], at[1] + Math.sin(t * speed + at[0] * 9) * lift, at[2]); p.group.rotation.set(Math.sin(t * speed * 0.8) * roll, y + Math.sin(t * 0.2) * way, Math.sin(t * speed + 1) * roll * 0.7); }); };
 export async function mediterranean(k: Kit) {
   k.sun = { ...k.sun, dir: [0.66, 0.72, 0.42], colour: '#fff0d4', power: 4.3, fill: 1.0, up: '#a8c4e0', side: '#a0a8a0', down: '#40403a' };
   const n = 250, left = brink(0, LEFT), right = brink(2, RIGHT), L = rim(left, 2), R = rim(right, 0), coast = ragged(COAST, 2.6, 0.13), back: P3[] = RIDGE.map(([u, v]) => { const p = onPlane(u, v + 5, 2, -D + 0.15); return p[0] > 0.84 ? onPlane(u, v + 5, 0, 0.84) : [Math.max(0.02, p[0]), p[1], p[2]]; });

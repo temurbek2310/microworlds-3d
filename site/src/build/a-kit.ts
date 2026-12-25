@@ -102,3 +102,5 @@ export function slabAt(h: (x: number, z: number) => number, u0: number, v0: numb
 }
 /** Where the sight line through a painted spot meets the upright plane that faces us at p. */
 export function upright(u: number, v: number, p: P3): P3 { const a = new THREE.Vector3(...seenAt(u, v, 1)), d = new THREE.Vector3(...seenAt(u, v, 2)).sub(a), n = new THREE.Vector3(d.x, 0, d.z).normalize(), t = new THREE.Vector3(...p).sub(a).dot(n) / d.dot(n); return [a.x + d.x * t, a.y + d.y * t, a.z + d.z * t]; }
+/** Where the sight line through a painted spot meets the plane through p that faces along n. */
+export function hit(u: number, v: number, p: P3, n: P3): P3 { const a = new THREE.Vector3(...seenAt(u, v, 1)), d = new THREE.Vector3(...seenAt(u, v, 2)).sub(a), m = new THREE.Vector3(...n), t = new THREE.Vector3(...p).sub(a).dot(m) / d.dot(m); return [a.x + d.x * t, a.y + d.y * t, a.z + d.z * t]; }

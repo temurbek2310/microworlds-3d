@@ -65,6 +65,8 @@ Each world has its own link. Visitors with reduced motion turned on skip the shu
 
 ## Making a flat picture 3D
 
+**Replaced.** The blocks are now modelled entirely in code; see `REBUILD.md`. The method below, and the scripts named in "Order of work" steps 1, 3 and 4, describe the earlier picture-based version kept in `old version/`.
+
 **Recommended: rebuild from the original picture.**
 
 1. Cut the block out of its background.
@@ -74,7 +76,7 @@ Each world has its own link. Visitors with reduced motion turned on skip the shu
 5. Project the original artwork onto all of it, and fill the small gaps behind objects.
 6. Add moving water, lava, smoke, birds and glow on top.
 
-It keeps the real artwork. The limit: the back of each block was never pictured, so turning is held to roughly 25 degrees each way (to be tuned in the prototype).
+It keeps the real artwork. The back of each block was never pictured, so it is made from what was: `site/scripts/solid.mjs` gives rocks and ice a rounded far side, mirrors hulls across their keel, and fills in hidden land. The two unseen walls borrow the two painted ones. Visitors can turn a full 360 degrees.
 
 **Alternative: full 360-degree models**, made by an AI image-to-3D service. Visitors can spin all the way round, but the back is invented, fine detail (rigging, leaves, windows) tends to go soft, it may cost credits, and the images must be uploaded to that service.
 
@@ -83,19 +85,20 @@ It keeps the real artwork. The limit: the back of each block was never pictured,
 - Vite, Three.js and plain TypeScript, with one shared scene and one settings entry per world.
 - A preparation script makes web-sized files. The originals are never changed.
 - Small textures for the shuffle; about 2048 px for the entered world. Only the current world and its neighbours stay loaded at full quality, since all 26 at once would need over 500 MB of graphics memory.
-- Look: keep the pale studio floor, tinted light, big number and heavy black title from the originals.
+- Look: keep the big number and heavy title from the originals. Each world stands in its own place instead of the pale studio (`site/src/moods.ts`): a smoky lava plain, polar ice under northern lights, a stormy sea, and so on for all 26.
 
 ## Order of work
 
 1. **Done: prototype of three worlds** (North Pole, Volcanic Wasteland, Shipwreck), in `site/`. What it showed:
-   - Turning 25 degrees each way works in all three.
+   - Turning all the way round works in all three.
    - Each world needs its objects traced by hand and a few depth hints (`site/scripts/worlds.mjs`). Simple worlds need little; anything with overlapping thin parts, like the ship, must be split into several pieces.
    - The three worlds together are about 6 MB.
 2. Shuffle, browse and enter, working with all 26 in simple form.
-3. Full 3D for the remaining 23.
-4. Movement for each world.
+3. **Done: full 3D for the remaining 23.** `site/scripts/atlas.mjs` holds the hand-traced shapes, `npm run forge` builds the blocks from them, `site/scripts/places.mjs` computes the skies, far land and grounds, and `site/src/places.ts` sets each world's light, colours and weather. The first three worlds keep their own scripts.
+   - The unseen sides come from `site/scripts/backs.mjs`: plain stone wrapped round rocks and statues, whole crystals, and building walls laid flat, cleaned and continued. Per-world marks for these are in the atlas (`barks`, `shards`, `trust`, `plain`, `panes`, `mend`).
+4. **Done: movement.** Every world has a living sky, and most have weather or drifting dust; water, glow, birds, boats, palms, penguins, smoke and flying cars move. The last six are in too: lighthouse beam (`beacon` in `src/places.ts`), waterfall (`flow` in the atlas), monorail (`beam` things with `move: run`), rover camera head (`move: look`), tunnel lights (`lamps` in `src/places.ts`) and gold glints (`gold` in the atlas).
 5. Phone layout, loading speed, keyboard use and reduced motion.
 
 ## Before going public
 
-The pictures say copyright remains with the author. A private or local project is one thing; get permission from Benny Productions and Phase Runner before publishing, and keep their credits visible either way.
+The pictures say copyright remains with the author. The project owner has confirmed (25 December 2026) that both authors, Benny Productions and Phase Runner, have given their consent. Keep their credits visible.

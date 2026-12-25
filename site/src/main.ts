@@ -3,11 +3,18 @@ import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import './style.css';
 import * as THREE from 'three';
-import { World, type Shot } from './world';
-import { backFrag, backVert } from './shaders';
+import { World, type Shot, facing, grain, strike } from './world';
+import { airFrag, moodFrag, moodVert } from './moods';
 
-const ORDER = ['volcanic-wasteland', 'north-pole', 'shipwreck'];
-const TURN = THREE.MathUtils.degToRad(25), TILT_UP = THREE.MathUtils.degToRad(12), TILT_DOWN = THREE.MathUtils.degToRad(7);
+// the collection in its own numbering; the guest edition comes last
+const WORLDS: [id: string, no: string, title: string][] = [
+  ['tropical-shore', '01', 'Tropical Shore'], ['volcanic-wasteland', '02', 'Volcanic Wasteland'], ['downtown', '03', 'Downtown'], ['ethereum-mine', '04', 'Ethereum Mine'], ['canyons', '05', 'Canyons'], ['nuclear-wasteland', '06', 'Nuclear Wasteland'], ['north-pole', '07', 'North Pole'],
+  ['crystal-caves', '08', 'Crystal Caves'], ['mount-everest', '09', 'Mount Everest'], ['egyptian-desert', '10', 'Egyptian Desert'], ['blocky', '11', 'Blocky'], ['mediterranean', '12', 'Mediterranean'], ['mars-mission', '13', 'Mars Mission'], ['medieval', '14', 'Medieval'], ['antarctica', '15', 'Antarctica'],
+  ['fossils', '16', 'Fossils'], ['easter-island', '18', 'Easter Island'], ['western-town', '19', 'Western Town'], ['old-farm', '20', 'Old Farm'], ['moon-landing', '22', 'Moon Landing'], ['toxic-spill', '24', 'Toxic Spill'], ['hell', '27', 'Hell'], ['shipwreck', '29', 'Shipwreck'], ['lonely-island', '34', 'Lonely Island'], ['extinction', '35', 'Extinction'], ['futuristic-city', 'C01', 'Futuristic City'],
+];
+const ORDER = WORLDS.map(([id]) => id), FIRST = 'volcanic-wasteland';
+const TILT_UP = THREE.MathUtils.degToRad(42), TILT_DOWN = THREE.MathUtils.degToRad(17), REST = THREE.MathUtils.degToRad(-6), // rest a touch lower than the painter did, to let the sky in
+   ROUND = Math.PI * 2;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('stage');
 const caption = document.querySelector<HTMLElement>('.caption')!;
@@ -16,7 +23,8 @@ const clamp = THREE.MathUtils.clamp;
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // artwork is already display-ready
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // every material hands over finished screen colours
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   let sharp = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(sharp);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
   const time = { value: 0 }, px = { value: 1000 };
@@ -28,59 +36,80 @@ async function start() {
   { const f = flip(shot.fwd).normalize(), u = flip(shot.up).normalize(), r = f.clone().cross(u).normalize(); home.quat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, r.clone().cross(f), f.negate())); }
   const pivot = new THREE.Vector3(0.5, -shot.H * 0.35, -shot.D / 2), side = new THREE.Vector3(1, 0, 0).applyQuaternion(home.quat);
 
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: backVert, fragmentShader: backFrag, depthTest: false, depthWrite: false, uniforms: { uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uCover: { value: new THREE.Vector2(1, 1) } } }));
-  back.frustumCulled = false; back.renderOrder = 0; scene.add(back);
+  const slots = () => Array.from({ length: 14 }, () => new THREE.Vector4());
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: moodVert, fragmentShader: moodFrag, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 0 }, uTime: time, uNoise: grain, uEye: { value: camera.position }, uInv: { value: new THREE.Matrix4() }, uBlock: { value: new THREE.Vector3(shot.H, shot.D, 0) }, uHorizon: { value: -0.2 }, uPA: { value: slots() }, uPB: { value: slots() }, uVeil: { value: null }, uSkyA: { value: null }, uLandA: { value: null }, uGroundA: { value: null }, uSkyB: { value: null }, uLandB: { value: null }, uGroundB: { value: null }, uFlash: { value: new THREE.Vector2() } } }));
+  const outside = new THREE.Scene(), air = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
+  const wall = new THREE.Mesh(back.geometry, new THREE.ShaderMaterial({ vertexShader: moodVert, fragmentShader: airFrag, depthTest: false, depthWrite: false, uniforms: { uAir: { value: air.texture } } }));
+  back.frustumCulled = wall.frustumCulled = false; wall.renderOrder = 0; outside.add(back); scene.add(wall);
+  const draw = () => { renderer.setRenderTarget(air); renderer.render(outside, camera); renderer.setRenderTarget(null); renderer.render(scene, camera); renderer.autoClear = false; if (now) renderer.render(now.scene, camera); if (incoming) renderer.render(incoming.scene, camera); renderer.autoClear = true; };
 
+  // Hand a world to the graphics card before it is needed, so changing worlds never stalls halfway.
+  async function ready(w: World) {
+    const maps = new Set<THREE.Texture>(Object.values(w.scenery).filter((t) => t !== null));
+        for (const m of maps) { renderer.initTexture(m); await new Promise((r) => setTimeout(r)); }
+    await renderer.compileAsync(w.scene, camera); return w;
+  }
+  const stand = (slot: 'A' | 'B', w: World) => { const u = back.material.uniforms, s = w.scenery; u[`u${slot}`].value = w.kind; u[`uSky${slot}`].value = s.sky; u[`uLand${slot}`].value = s.land; u[`uGround${slot}`].value = s.ground; if (s.veil) u.uVeil.value = s.veil; w.packed.forEach((v, i) => u[`uP${slot}`].value[i >> 2].setComponent(i & 3, v)); };
   const cache = new Map<string, Promise<World>>();
   const get = (id: string) => {
     let p = cache.get(id);
-    if (!p) { p = World.load(id, shot, time, px, renderer.capabilities.getMaxAnisotropy()); cache.set(id, p); p.catch(() => cache.delete(id)); }
+    if (!p) { const [, no, title] = WORLDS.find((w) => w[0] === id)!; p = World.load({ id, no, title, by: no.startsWith('C') ? 'Phase Runner' : 'Benny Productions' }, shot, time, px, renderer, () => id === want).then(ready); cache.set(id, p); p.catch(() => cache.delete(id)); }
     return p;
   };
+
+  // Only the world on show and its two neighbours stay in memory.
+  const beside = (id: string, d: number) => ORDER[(ORDER.indexOf(id) + d + ORDER.length) % ORDER.length];
+  function tidy() {
+    if (incoming || !now || now.meta.id !== want) return;
+    const keep = [want, beside(want, 1), beside(want, -1)];
+    for (const [id, p] of cache) if (!keep.includes(id)) { cache.delete(id); void p.then((w) => w.dispose()).catch(() => {}); }
+    if (frozen) return;
+    void get(keep[1]).catch(() => {}).then(() => { if (want === keep[0]) return get(keep[2]); }).catch(() => {});
+  }
 
   /* --- view --- */
   let zoom = 1, zoomTo = 1;
   const UNIT_FOV = Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)) / 309.4; // tangent per poster unit
   function fit() {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+    const w = innerWidth, h = innerHeight, s = renderer.getPixelRatio() / 2; renderer.setSize(w, h, false); air.setSize(Math.ceil(w * s), Math.ceil(h * s)); camera.aspect = w / h;
     const unitsTall = Math.max(556, (430 * h) / w); // poster units visible top to bottom
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(UNIT_FOV * unitsTall / 2));
     document.documentElement.style.setProperty('--u', `${h / unitsTall}px`);
-    const seen = [(unitsTall * w) / h / 1100, unitsTall / 618.75], k = 1 / Math.max(1, ...seen);
-    back.material.uniforms.uCover.value.set(seen[0] * k, seen[1] * k);
     px.value = (h * renderer.getPixelRatio()) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 2 * 1.2;
   }
   addEventListener('resize', fit); fit();
 
   /* --- turning --- */
-  let yaw = 0, tilt = 0, yawTo = 0, tiltTo = 0, held = false, last = -1e9, sway = 0;
+  let yaw = 0, tilt = REST, yawTo = 0, tiltTo = REST, held = false, last = performance.now(), stroll = 0;
   const pointers = new Map<number, { x: number; y: number }>(); let pinch = 0;
   const touched = () => { last = performance.now(); $('hint').classList.add('gone'); };
-  const turn = (dx: number, dy: number) => { yawTo = clamp(yawTo + dx, -TURN, TURN); tiltTo = clamp(tiltTo + dy, -TILT_DOWN, TILT_UP); touched(); };
+  const turn = (dx: number, dy: number) => { yawTo += dx; tiltTo = clamp(tiltTo + dy, -TILT_DOWN, TILT_UP); touched(); };
   const gap = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 1) { yawTo = clamp(yaw + sway, -TURN, TURN); yaw = yawTo; sway = 0; } else if (pointers.size === 2) pinch = gap(); held = true; canvas.classList.add('held'); });
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 1) { yawTo = yaw; tiltTo = tilt; } else if (pointers.size === 2) pinch = gap(); held = true; canvas.classList.add('held'); });
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (pointers.size === 2) { const g = gap(); zoomTo = clamp(zoomTo * (g / pinch), 1, 2.2); pinch = g; touched(); } else turn((-dx / Math.min(innerWidth, 900)) * 1.5, (dy / innerHeight) * 0.9);
+    if (pointers.size === 2) { const g = gap(); zoomTo = clamp(zoomTo * (g / pinch), 1, 2.2); pinch = g; touched(); } else turn((-dx / Math.min(innerWidth, 900)) * 3.4, (dy / innerHeight) * 1.5);
   });
   const drop = (e: PointerEvent) => { pointers.delete(e.pointerId); if (!pointers.size) { held = false; canvas.classList.remove('held'); } };
   canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  const front = () => { yawTo = Math.round(yawTo / ROUND) * ROUND; tiltTo = REST; zoomTo = 1; touched(); }; // back to the painter's view
+  canvas.addEventListener('dblclick', front);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = clamp(zoomTo * Math.exp(-e.deltaY * 0.0012), 1, 2.2); touched(); }, { passive: false });
 
   /* --- moving between worlds --- */
   let now: World | null = null, incoming: World | null = null, wiped = 0, want = '';
-  const buttons = ORDER.map((id) => { const b = document.createElement('button'); b.onclick = () => go(id); $('index').append(b); return [id, b] as const; });
-  const names: Record<string, [string, string]> = { 'volcanic-wasteland': ['02', 'Volcanic Wasteland'], 'north-pole': ['07', 'North Pole'], shipwreck: ['29', 'Shipwreck'] };
-  for (const [id, b] of buttons) { b.textContent = names[id][0]; b.setAttribute('aria-label', names[id][1]); b.title = names[id][1]; }
+  const menu = $('index'), opener = $('worlds');
+  const buttons = WORLDS.map(([id, no, title]) => { const b = document.createElement('button'), n = document.createElement('span'); n.textContent = no; b.append(n, title); b.onclick = () => { unfold(false); go(id); }; menu.append(b); return [id, b] as const; });
+  function unfold(open: boolean) { menu.hidden = !open; opener.setAttribute('aria-expanded', String(open)); if (open) (menu.querySelector<HTMLElement>('[aria-current]') ?? buttons[0][1]).focus(); else if (menu.contains(document.activeElement)) opener.focus(); }
+  opener.onclick = () => unfold(menu.hidden === true); canvas.addEventListener('pointerdown', () => unfold(false));
   function label(w: World) {
-    $('no').textContent = w.meta.no; $('title').textContent = w.meta.title; $('credit').textContent = `Created by ${w.meta.by}`; document.title = `${w.meta.title} · Microworlds in 3D`;
+    const guest = w.meta.no.startsWith('C'); $('no').textContent = w.meta.no.replace('C', ''); $('kind').textContent = guest ? 'Community' : 'Original'; document.body.classList.toggle('paper', !!w.place?.paper); $('title').textContent = w.meta.title; $('credit').textContent = `Created by ${w.meta.by}`; document.title = `${w.meta.title} · Microworlds in 3D`;
     for (const [id, b] of buttons) id === w.meta.id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
   }
   function settle() { // finish any wipe in progress
     if (!incoming) return;
-    if (now) scene.remove(now.group);
-    now = incoming; incoming = null; now.show(0, 0, 1); back.material.uniforms.uA.value = now.back; back.material.uniforms.uMix.value = 0;
+    now = incoming; incoming = null; now.show(0, 0, 1); stand('A', now); back.material.uniforms.uMix.value = 0; tidy();
   }
   async function go(id: string) {
     if (want === id) return; want = id;
@@ -88,8 +117,8 @@ async function start() {
       const w = await get(id); if (want !== id) return;
       settle(); if (now === w) return;
       $('fail').hidden = true; history.replaceState(null, '', `#${id}`);
-      if (!now) { now = w; scene.add(w.group); w.show(0, 0, 1); back.material.uniforms.uA.value = back.material.uniforms.uB.value = w.back; label(w); return; }
-      incoming = w; wiped = 0; back.material.uniforms.uB.value = w.back; w.show(-2, 1, 0); scene.add(w.group);
+      if (!now) { now = w; w.show(0, 0, 1); stand('A', w); stand('B', w); label(w); tidy(); return; }
+      incoming = w; wiped = 0; stand('B', w); w.show(-2, 1, 0);
       document.body.classList.add('swap'); setTimeout(() => { if (want === id) { label(w); document.body.classList.remove('swap'); } }, calm.matches ? 0 : 420);
     } catch (e) {
       console.error(e); want = now?.meta.id ?? '';
@@ -100,18 +129,30 @@ async function start() {
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
   addEventListener('hashchange', () => { const id = location.hash.slice(1); if (ORDER.includes(id)) go(id); });
   addEventListener('keydown', (e) => {
-    const a = 0.09;
+    const a = 0.09; if (e.key === 'Escape') return unfold(false); if (!menu.hidden && e.key.startsWith('Arrow')) { e.preventDefault(); const all = buttons.map(([, b]) => b), at = all.indexOf(document.activeElement as HTMLButtonElement), d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key] ?? 0; all[clamp(at + d, 0, all.length - 1)].focus(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
-    else if (e.key === 'a') turn(-a, 0); else if (e.key === 'd') turn(a, 0); else if (e.key === 'w') turn(0, a); else if (e.key === 's') turn(0, -a);
+    else if (e.key === 'a') turn(-a, 0); else if (e.key === 'd') turn(a, 0); else if (e.key === 'w') turn(0, a); else if (e.key === 's') turn(0, -a); else if (e.key === 'f') front();
   });
 
   /* --- every frame --- */
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   function place() {
-    q1.setFromAxisAngle(Y, yaw + sway); q2.setFromAxisAngle(side, -tilt); const q = q1.multiply(q2);
+    const off = yaw - Math.round(yaw / ROUND) * ROUND; facing.yaw = off;
+    q1.setFromAxisAngle(Y, yaw); q2.setFromAxisAngle(side, -tilt); const q = q1.multiply(q2);
     camera.position.copy(home.pos).sub(pivot).applyQuaternion(q).add(pivot); camera.quaternion.copy(q).multiply(home.quat);
-    camera.zoom = zoom; camera.updateProjectionMatrix();
+    camera.zoom = zoom; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    back.material.uniforms.uHorizon.value = -Math.atan((camera.position.y + shot.H) / 6.2); // the ground runs 6.2 block-widths out at any camera height
+    back.material.uniforms.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     caption.style.opacity = String(clamp(1 - (zoom - 1.04) / 0.16, 0, 1)); // step aside when zoomed in
+  }
+  // Distant lightning: one soft double flicker every ten seconds or so, somewhere in view.
+  let struck = -1;
+  function storm(t: number) {
+    const n = Math.floor(t / 10.5), s = t - n * 10.5 - 4 - ((n * 0.618) % 1) * 4, wild = (w: World | null) => w?.kind === 2 || !!w?.place?.flash, on = (wild(now) || wild(incoming)) && !calm.matches;
+    if (n !== struck) { struck = n; back.material.uniforms.uFlash.value.y = -facing.yaw + (((n * 0.377) % 1) - 0.5) * 1.1; }
+    const v = s < 0 || !on ? 0 : Math.min(1, s / 0.05) * Math.exp(-s * 5) * 0.75 + (s > 0.42 ? Math.min(1, (s - 0.42) / 0.06) * Math.exp(-(s - 0.42) * 2.6) * 0.6 : 0);
+    back.material.uniforms.uFlash.value.x = v < 0.002 ? 0 : v; strike.value = v * 0.4;
   }
   let before = performance.now(), frozen = false, slow = 0, count = 0;
   // If a device cannot keep up, draw slightly fewer pixels instead of stuttering.
@@ -126,9 +167,10 @@ async function start() {
     if (!frozen) {
       if (!calm.matches) time.value += dt;
       const k = 1 - Math.exp(-dt * 9); yaw += (yawTo - yaw) * k; tilt += (tiltTo - tilt) * k; zoom += (zoomTo - zoom) * k;
-      // a gentle idle turn shows the depth until someone takes hold
-      const idle = !held && t - last > 5000 && !calm.matches, aim = idle ? clamp(yawTo + Math.sin(time.value * 0.32) * 0.16, -TURN, TURN) - yawTo : 0;
-      sway += (aim - sway) * (1 - Math.exp(-dt * 1.4));
+      // left alone, the view strolls slowly all the way around the block
+      const idle = !held && t - last > 6000 && !calm.matches;
+      stroll += ((idle ? 0.11 : 0) - stroll) * (1 - Math.exp(-dt * (idle ? 0.8 : 6))); yawTo += stroll * dt;
+      storm(time.value);
     }
     if (incoming) {
       wiped = Math.min(1, wiped + dt / (calm.matches ? 0.01 : 1.5));
@@ -136,18 +178,20 @@ async function start() {
       now?.show(edge, -1, 1 - e); incoming.show(edge, 1, e); back.material.uniforms.uMix.value = e; incoming.move(time.value);
       if (wiped === 1) settle();
     }
-    now?.move(time.value); place(); renderer.render(scene, camera);
+    now?.move(time.value); place(); draw();
   }
   renderer.setAnimationLoop(frame);
 
   const first = location.hash.slice(1);
-  await go(ORDER.includes(first) ? first : ORDER[0]);
-  for (const id of ORDER) void get(id).catch(() => {}); // quietly fetch the others
+  await go(ORDER.includes(first) ? first : FIRST);
 
   if (import.meta.env.DEV) Object.assign(window, { mw: {
-    pose(id: string, y = 0, t = 0, clock = 0, z = 1) { frozen = true; yaw = yawTo = THREE.MathUtils.degToRad(y); tilt = tiltTo = THREE.MathUtils.degToRad(t); sway = 0; zoom = zoomTo = z; time.value = clock; return go(id).then(() => { settle(); place(); }); },
-    free() { frozen = false; },
-    bench(n = 20) { const gl = renderer.getContext(), b = new Uint8Array(4), one = () => { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); }; one(); one(); const t = performance.now(); for (let i = 0; i < n; i++) one(); return +((performance.now() - t) / n).toFixed(1); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures }),
+    pose(id: string, y = 0, t = 0, clock = 0, z = 1) { frozen = true; yaw = yawTo = THREE.MathUtils.degToRad(y); tilt = tiltTo = THREE.MathUtils.degToRad(t); zoom = zoomTo = z; time.value = clock; return go(id).then(() => { settle(); place(); now?.move(clock); now?.move(clock); }); },
+    storm(t: number) { time.value = t; storm(t); }, world: () => now, THREE, renderer, camera,
+    free() { frozen = false; camera.clearViewOffset(); },
+    // magnify part of the frame: x, y, size as fractions of the window
+    look(x = 0, y = 0, k = 1) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, x * W, y * H, k * W, k * H); },
+    bench(n = 20) { const gl = renderer.getContext(), b = new Uint8Array(4), one = () => { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); }; one(); one(); const t = performance.now(); for (let i = 0; i < n; i++) { now?.move(time.value); one(); } return +((performance.now() - t) / n).toFixed(1); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures }),
   } });
 }
 

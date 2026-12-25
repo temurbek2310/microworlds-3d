@@ -8,9 +8,10 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <canvas id="stage" aria-label="3D microworld. Drag to turn it."></canvas>
-    <header class="edition" aria-hidden="true"><span id="no"></span><span class="edition-note">Original<br />edition</span></header>
-    <nav id="index" aria-label="Worlds"></nav>
+    <canvas id="stage" aria-label="3D microworld. Drag to look all around it."></canvas>
+    <header class="edition" aria-hidden="true"><span id="no"></span><span class="edition-note"><span id="kind">Original</span><br />edition</span></header>
+    <button id="worlds" aria-expanded="false" aria-controls="index">All 26 worlds</button>
+    <nav id="index" aria-label="Worlds" hidden></nav>
     <section class="caption" aria-live="polite">
       <p class="mark"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M16 0 31 7v5L16 20 1 12V7z" /></svg>Microworlds</p>
       <h1 id="title"></h1>
@@ -18,7 +19,7 @@
     </section>
     <button id="prev" class="step" aria-label="Previous world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
     <button id="next" class="step" aria-label="Next world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
-    <p id="hint" class="hint">Drag to turn</p>
+    <p id="hint" class="hint">Drag to look all around</p>
     <p id="fail" class="fail" role="alert" hidden></p>
   </body>
 </html>

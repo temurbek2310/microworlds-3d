@@ -1,0 +1,1 @@
+{"id":"volcanic-wasteland","no":"02","title":"Volcanic Wasteland","by":"Benny Productions","layers":[{"id":"rock","gw":211,"gh":141,"du":0.004765146358066712,"dv":0.007164790174002047,"back":true},{"id":"sign","gw":20,"gh":44,"du":0.05504587155963303,"dv":0.023622047244094488}],"tint":[135,128,120],"wallRise":0.14,"terrain":{"size":65,"skin":"rock"}}

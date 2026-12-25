@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type P3, D, at, bar, box, dice, farness, fbm, high, inPicture, onPlane, raw, unit, weld } from './shape';
+import { type P3, D, at, bar, box, dice, farness, fbm, high, inPicture, onPlane, raw, step, unit, weld } from './shape';
 import type { Kit, Part, Put, RGB } from './kit';
 import type { Skin } from './skin';
 
@@ -54,7 +54,7 @@ export function cutFace(k: Kit, o: Cut): Skin {
   float fl = smoothstep(.60, .70, g1*.55 + g2*.45*mix(.5, 1., vis) + (m2 - .5)*.5); c = mix(c, uFleck.rgb*vColor.rgb*(.55 + .9*g3), fl*uFleck.w);
   float hole = smoothstep(.40, .30, m2*.6 + b3*.4)*uP.x; c *= 1. - .82*hole;
   float ck = smoothstep(.014, .001, abs(fb(q*vec3(6., 4., 6.) + (a13 - .5)*1.7 + 21.) - .5))*smoothstep(.40, .55, fb(p*10. + 70.)); c *= 1. - .7*ck*min(1., uP.x*2.);
-  pH = ((b2*.007 + b1*.005 + b3*.006)*uS.x + (m2*.010 + m1*.006)*uS.y + (g1*.0035*uS.z + g2*.0009)*vis - hole*.006 - ck*.004)*uP.y; pR = .05; pE = vec3(0.);
+  pH = ((b2*.007 + b1*.005 + b3*.006)*uS.x + (m2*.010 + m1*.006)*uS.y + (g1*.0035*uS.z + g2*.0009)*vis - hole*.006 - ck*.004)*uP.y; pR = .05; pE = -vec3(.075, .055, .042)*smoothstep(.6, .05, max(vColor.r, max(vColor.g, vColor.b)));
   if (uBand.w > 0.) { float side = mix(.16, 1., smoothstep(-.012, -.004, p.z)), y = p.y - uBand.y + .045*sin(p.x*5.2 + .8 + p.z*3.) + (a5 - .5)*.07 + (a13 - .5)*.02, st = fb(vec3(p.x*9., p.y*70., p.z*9.) + a13), k1 = exp(-pow(abs(y)/uBand.z, 1.4))*(.35 + 1.1*st); c = mix(c, uBandC*(.35 + g1), min(1., k1*.8*side)); pE += uBandC*k1*uBand.w*side*.35 + vec3(.75, .8, 1.)*smoothstep(.0035, .0, abs(y + (b3 - .5)*.016))*uBand.w*side*.8*vis; }`,
   { uL: col, uW: [o.soft ?? 0.02, o.wave ?? 0.03, o.fine ?? 2.2, o.slant ?? 0], uS: [o.bed ?? 0.6, o.mottle ?? 0.5, o.grain ?? 0.5, o.size ?? 1], uP: [o.pits ?? 0.4, o.relief ?? 1], uFleck: rgba(o.fleck), uStain: rgba(o.stain), uBand: [0, o.band?.[1] ?? 0, o.band?.[2] ?? 0.02, o.band?.[3] ?? 0], uBandC: o.band?.[0] ?? '#000000' });
 }
@@ -102,7 +102,7 @@ export function boards(k: Kit, o: { c: string; dark: string; worn: string; wide?
   return extend(k, { k: 'plain', c: o.c, rough: o.rough ?? 0.86, two: true }, 'boards' + (o.along ?? ''), /* glsl */ `
   vec3 N = normalize(cross(dFdx(vPlace), dFdy(vPlace))); vec2 h = abs(N.y) > .75 ? ${o.along === 'z' ? 'vec2(p.x, p.z)' : 'vec2(p.z, p.x)'} : vec2(dot(p.xz, normalize(vec2(-N.z, N.x) + 1e-5)), p.y); if (uBo.w > .5) h = h.yx; float q = h.x/uBo.x, id = floor(q), w = fwidth(q), r1 = h1(vec2(id, floor(h.y*3. + h1(vec2(id, 2.))*9.))), far = smoothstep(.4, 1.1, w), gap = bars(q, 0., uBo.y, w);
   float gr = fb(vec3(h.x*420. + r1*30., h.y*16. + r1*9., 1.)), g2 = fb(vec3(h.x*900., h.y*50. + r1*20., 4.)), st = fb(vec3(h.x*60., h.y*9. + r1*7., 7.)), kn = smoothstep(.76, .86, n1(vec3(h.x*170. + r1*50., h.y*46., 2.))), vis = 1. - smoothstep(.0010, .0036, length(fwidth(p)));
-  c *= mix(.72 + .5*r1, .97, far); c *= 1. + ((gr - .5)*.9 + (g2 - .5)*.6*vis)*(1. - .5*far); c = mix(c, uWo*vColor.rgb*(.7 + .6*gr), smoothstep(.50, .72, st)*uBo.z); c = mix(c, uDa*vColor.rgb, .55*smoothstep(.55, .78, fb(p*12. + 3.)*.6 + st*.4)); c = mix(c, uDa*vColor.rgb*.8, kn*.5*vis); if (uBa > 0.) { float ba = bars(q + .5, .5 - uBa*.5, .5 + uBa*.5, w); c *= mix(1., 1.18, ba); c *= 1. - .35*bars(q + .5, .5 + uBa*.5, .5 + uBa*.8, w); gap = 0.; } c = mix(c, uDa*vColor.rgb*.35, gap*.9); pH = (gr*.0009 + g2*.0004)*vis - gap*.0016; pR = 0.;`,
+  c *= mix(.72 + .5*r1, .97, far); c *= 1. + ((gr - .5)*.62 + (g2 - .5)*.45*vis)*(1. - .5*far); c = mix(c, uWo*vColor.rgb*(.7 + .6*gr), smoothstep(.50, .72, st)*uBo.z); c = mix(c, uDa*vColor.rgb, .55*smoothstep(.55, .78, fb(p*12. + 3.)*.6 + st*.4)); c = mix(c, uDa*vColor.rgb*.8, kn*.28*vis); if (uBa > 0.) { float ba = bars(q + .5, .5 - uBa*.5, .5 + uBa*.5, w); c *= mix(1., 1.18, ba); c *= 1. - .35*bars(q + .5, .5 + uBa*.5, .5 + uBa*.8, w); gap = 0.; } c = mix(c, uDa*vColor.rgb*.35, gap*.9); pH = (gr*.0009 + g2*.0004)*vis - gap*.0016; pR = 0.;`,
   { uBo: [o.wide ?? 0.008, o.gap ?? 0.09, o.wear ?? 0.5, o.across ? 1 : 0], uDa: o.dark, uWo: o.worn, uBa: o.batten ?? 0 });
 }
 /** Rows of shingles or tiles on any slope, counted up the slope itself. */
@@ -217,3 +217,16 @@ export function parapet(k: Part, s: Skin, q: { x: number; z: number; w: number; 
 export class Heap { readonly all: Put[] = []; constructor(readonly s: Skin, readonly g: THREE.BufferGeometry) {} put(at: P3, rot?: P3, size?: number | P3, tint?: RGB) { this.all.push({ at, rot, size, tint }); } done(k: Part) { k.many(this.s, this.g, this.all); } }
 export const pick = <T>(r: () => number, a: T[]) => a[Math.floor(r() * a.length)];
 export { dice };
+
+/* ---------- hollows in the cut faces ---------- */
+/** Dark hollows eaten into the four cut faces: [face, along, height, half width, half height, depth, lean]. */
+export function hollows(list: number[][], ragged = 1.1, open: number[][] = []) {
+  const pit = (from: number[][], side: number, s: number, y: number) => { let m = 0; for (const [q, c, v, w, hh, d, l] of from) if (q === side) { const a = s - c, b = y - v - (l ?? 0) * a, r = Math.hypot(a / w, b / hh) + (fbm(s * 21, y * 21, side * 5, 3) - 0.5) * ragged; m = Math.max(m, (1 - step(0.72, 0.95, r)) * d); } return m; }, where = (x: number, z: number): [number, number] => { const side = x < 0.0005 ? 0 : z > -0.0005 ? 1 : x > 0.9995 ? 2 : 3; return [side, side === 0 ? z + D : side === 1 ? x : side === 2 ? -z : 1 - x]; };
+  return { dent: (side: number, s: number, y: number) => pit(list, side, s, y), chip: (x: number, y: number, z: number): [number, number] => { const [side, s] = where(x, z), d = open.length ? pit(open, side, s, y) : 0; return side === 0 ? [d, 0] : side === 1 ? [0, -d] : side === 2 ? [-d, 0] : [0, d]; },
+    wallCol: (x: number, y: number, z: number): RGB => { const [side, s] = where(x, z), m = 1 - 0.95 * step(0.002, 0.05, Math.max(pit(list, side, s, y), open.length ? pit(open, side, s, y) : 0)); return [m, m, m]; } };
+}
+/** A hollow whose middle is given where the painting shows it. */
+export const hollow = (f: 0 | 1, u: number, v: number, w: number, hh: number, deep: number, lean = 0): number[] => { const [s, y] = seamAt(f, u, v); return [f, s, y, w, hh, deep, lean]; };
+/** Sharp drying cracks laid over a land skin, strongest around one place. */
+export const cracked = (k: Kit, s: Skin, at: [number, number], reach: number, size = 11, wide = 0.05): Skin => extend(k, s, 'cracks', /* glsl */ `
+  float zone = 1. - smoothstep(uCrk.z*.55, uCrk.z, length(p.xz - uCrk.xy) + (fb(p*9.) - .5)*.12); if (zone > .001) { vec2 q = p.xz*uCrk.w + (vec2(fb(p*14.), fb(p*14. + 7.)) - .5)*.9, ip = floor(q), fp = fract(q); float a = 9., b = 9.; vec2 va = vec2(0.), vb = vec2(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = g + vec2(h1(ip + g), h1(ip + g + 31.7)) - fp; float d = dot(o, o); if (d < a) { b = a; vb = va; a = d; va = o; } else if (d < b) { b = d; vb = o; } } float e = dot(.5*(va + vb), normalize(vb - va + 1e-5)), px = max(fwidth(q.x), fwidth(q.y)), w = uCrw*(.35 + 1.3*fb(p*17. + 3.)), ck = (1. - smoothstep(w - px, w + px, e))*zone*min(1., w/px*1.2)*smoothstep(.30, .48, fb(p*7. + 5.)); c *= 1. - .86*ck; c *= 1. + .16*smoothstep(w + .09, w + .02, e)*zone; pH -= ck*.004; }`, { uCrk: [at[0], at[1], reach, size], uCrw: wide });

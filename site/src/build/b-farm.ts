@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settle } from './b-settle';
 import { type P3, D, bar, beam, box, cloth, cyl, dice, fbm, high, mix, onPlane, orb, plate, step } from './shape';
 import { type Kit, type Put, type RGB, blend, hue, trail } from './kit';
 import { bench, pebble } from './props';
@@ -47,4 +48,5 @@ export async function farm(k: Kit) {
   [...hA, ...hB].forEach((s) => s.done(k)); k.many({ k: 'plain', c: '#f4ecd8', quiet: true }, orb(1, 6), k.strew(31, 700, (x, z) => (clear(x, z) > 0.9 && greener(x, z) > 0.25 ? 0.5 : 0.03), [0.0008, 0.0014], { lift: 14, tint: () => WHITE }));
   const bits = [2, 9].map((s) => chunk(s, { detail: 1 })), grit = stoneSkin(k, { c: '#7a6a54', c2: '#2c2219', c3: '#94826a' }), hg = bits.map((b) => new Heap(grit, b)); k.strew(9, 2600, (x, z) => (path(x, z)[0] < 0.017 && !inside(x, z, 0) ? 0.9 : 0), [0.0015, 0.005], { lift: 0.2, tip: 1 }).forEach((p: Put, i) => hg[i % 2].all.push(p)); hg.forEach((s) => s.done(k)); void pebble; void c;
   k.birds([0.66, 0.42, -0.62], 15, [0.42, 0.10, 0.24], '#2c231c', 0.0105, 0.09);
+  settle(k);
 }

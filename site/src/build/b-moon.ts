@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settle } from './b-settle';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { type Form, type P3, D, at, ball, bar, beam, bone, box, brick, cloth, cyl, dice, fbm, high, join, mix, orb, plate, step, tube, turned } from './shape';
 import { type Kit, type Put, type RGB, blend, hue } from './kit';
@@ -11,7 +12,7 @@ export async function moon(k: Kit) {
   const r = dice(41), pits = Array.from({ length: 90 }, () => [r(), -r() * D, 0.004 + Math.pow(r(), 4) * 0.022]), place = (u: number, v: number) => { const q = at(u, v, 0); return [q[0], q[2]]; }; pits.push([...place(637, 246), 0.055], [...place(556, 273), 0.034], [...place(585, 239), 0.03], [...place(600, 228), 0.022]);
   const h = (x: number, z: number) => { let y = (fbm(x * 4, 1, z * 4, 3) - 0.5) * 0.010 + (fbm(x * 26, 2, z * 26, 3) - 0.5) * 0.006 + (fbm(x * 80, 5, z * 80, 2) - 0.5) * 0.0035; for (const [a, b, s] of pits) { const d = Math.hypot(x - a, z - b) / s; if (d < 1.6) y += d < 1 ? s * 0.22 * (d * d - 1) + s * 0.05 : s * 0.05 * (1 - (d - 1) / 0.6); } return y + 0.010 * step(0.5, 0.62, fbm(x * 9, 8, z * 9, 3)) * step(0.35, 0.12, Math.min(x, -z)) * step(-0.75, -0.5, z); };
   const dust = hue('#7c8086'), dim = hue('#62666e'), pale = hue('#94979a');
-  await k.land({ h, n: 380, rows: 70, rough: 0.004, skin: soil(k, { c: '#ffffff', dark: '#8c929c', pale: '#f0f0ee', grain: 1.2, pebbles: 0.7, blotch: 0.5, size: 1.5 }), col: (x, z) => blend(blend(dust, dim, step(0.46, 0.64, fbm(x * 9, 3, z * 9, 3)) * 0.6), pale, step(0.54, 0.7, fbm(x * 26, 6, z * 26, 3)) * 0.6),
+  await k.land({ h, n: 280, rows: 70, rough: 0.004, skin: soil(k, { c: '#ffffff', dark: '#8c929c', pale: '#f0f0ee', grain: 1.2, pebbles: 0.7, blotch: 0.5, size: 1.5 }), col: (x, z) => blend(blend(dust, dim, step(0.46, 0.64, fbm(x * 9, 3, z * 9, 3)) * 0.6), pale, step(0.54, 0.7, fbm(x * 26, 6, z * 26, 3)) * 0.6),
     wall: cutFace(k, { layers: [[0, '#6c7078'], [0.02, '#5c6068'], [0.1, '#50545d'], [0.24, '#3e424b'], [0.36, '#2c3038']], soft: 0.03, wave: 0.03, bed: 0.12, fine: 1, mottle: 0.5, grain: 1.7, fleck: ['#a8aebc', 0.5], pits: 0.8, stain: ['#363a44', 0.5], size: 1.1, relief: 0.5 }) });
 
   /* ---------- boulders and stones ---------- */
@@ -78,4 +79,5 @@ function banner(k: Kit, a: P3, top: number) {
   const W = 0.066, T = 0.066, dir = [0.70, 0.71], pole: Skin = { k: 'metal', c: '#a8abb0', c2: '#5c5e64', flat: 0.3 }, cl = (c: string): Skin => ({ k: 'cloth', c, two: true, rough: 0.9 }), f = (s: number, t: number, off = 0): P3 => { const out = s * W * (1 - 0.06 * t), wave = (Math.sin(s * 8.5 + t * 1.6) * 0.0058 + Math.sin(s * 15 - t * 3) * 0.0018) * (0.25 + s) + off, sag = 0.022 * Math.pow(s, 1.4) + 0.004 * Math.sin(s * 7 + 1) * s, y = top - a[1] - 0.004 - t * T * (1 + 0.10 * s) - sag; return [a[0] + dir[0] * out - dir[1] * wave, a[1] + y, a[2] + dir[1] * out + dir[0] * wave]; };
   k.add(pole, bar([a[0], a[1] - 0.01, a[2]], [a[0], top, a[2]], 0.0015, 0.0013, 10)); k.add(pole, orb(0.0022, 10), { at: [a[0], top, a[2]] }); k.add(pole, cyl(0.0021, 0.0021, 0.004, 10), { at: [a[0], mix(a[1], top, 0.44), a[2]] }); const red = cl('#8e1c2c'), white = cl('#c8c8cc'), blue = cl('#1c2c58');
   for (let i = 0; i < 13; i++) k.add(i % 2 ? white : red, cloth((s, t) => f(i < 7 ? 0.40 + 0.6 * s : s, (i + t) / 13), 40, 3)); k.add(blue, cloth((s, t) => f(0.40 * s, (t * 7) / 13), 22, 16)); for (let j = 0; j < 9; j++) for (let i = 0; i < (j % 2 ? 5 : 6); i++) { const s = (0.40 * (i + (j % 2 ? 1 : 0.5))) / 6, t = ((j + 0.75) / 9.5) * (7 / 13); for (const side of [-0.0004, 0.0004]) { const pos: P3[] = []; for (let q = 0; q < 10; q++) { const r = q % 2 ? 0.0009 : 0.0021, an = (q / 10) * 2 * PI + PI / 2; pos.push(f(s + (Math.cos(an) * r) / W, t - (Math.sin(an) * r) / T, side)); } const c = f(s, t, side); k.add(white, cloth((u, v) => { const e = u * 10, n = Math.min(9, Math.floor(e)), p = pos[n % 10], w = pos[(n + 1) % 10], m = e - n; return [0, 1, 2].map((d) => mix(c[d], mix(p[d], w[d], m), v)) as P3; }, 10, 1)); } }
+  settle(k);
 }

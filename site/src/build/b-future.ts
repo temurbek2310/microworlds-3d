@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settle } from './b-settle';
 import { type P3, D, H, bar, beam, block, box, clamp, cloth, cyl, dice, fbm, high, mix, onPlane, orb, plate, step, tube, turned } from './shape';
 import { type Kit, type Part, type RGB, blend, hue } from './kit';
 import { bench, clump, letters, pebble } from './props';
@@ -119,4 +120,5 @@ export async function future(k: Kit) {
   /* ---------- cars in the air, in a loose line ---------- */
   const hulls = ['#2c6c88', '#2888a8', '#3c7c90', '#2c9cb0', '#8cc8e8', '#1c8c60', '#3890b0']; for (let i = 0; i < 7; i++) { const p = k.part(), o = i * 0.16 + (i % 3) * 0.05, s: Skin = { k: 'metal', c: hulls[i], flat: 0, rough: 0.3, metal: 0.4 }; p.add(s, plate([[-0.0135, 0.0002], [0.0135, -0.0012], [0.0142, 0.0004], [0.006, 0.0022], [-0.0005, 0.0024], [-0.0095, 0.0042], [-0.0142, 0.0036]], 0.0088, 0.0012)); p.add(BLACK, plate([[-0.0082, 0.0036], [0.001, 0.002], [-0.0018, 0.0052], [-0.0062, 0.0056]], 0.0066, 0.0006)); for (const q of [-1, 1]) { p.add(s, plate([[-0.0135, 0.0022], [-0.006, 0.0018], [-0.0128, 0.0062]], 0.0008), { at: [0, 0, q * 0.0045] }); p.add(glow('#40e0ff', 1.4), box(0.006, 0.0008, 0.0014), { at: [-0.002, -0.0018, q * 0.0032] }); } p.add(glow('#b0f8ff', 1.4), box(0.0006, 0.0009, 0.0066), { at: [0.0142, -0.0002, 0] }); k.move((t) => { const a = t * 0.075 - o * 0.9 - 0.9; p.group.position.set(0.52 + Math.cos(a) * 0.54, 0.46 + (i % 2) * 0.012 + o * 0.035 + Math.sin(t * 0.5 + i) * 0.003, -0.56 + Math.sin(a) * 0.5); p.group.rotation.set(0.08, -a - PI / 2, 0); p.group.scale.setScalar(1.35); }); }
   k.lamp([0.58, 0.2, -0.62], '#18c8b8', 0.2, 0.7); k.lamp([0.45, 0.16, -0.25], '#18c8c0', 0.06, 0.5); k.lamp([0.3, 0.1, -0.95], '#b030ff', 0.03, 0.3); k.lamp([0.33, 0.07, -0.62], '#8030e0', 0.022, 0.25); void H; void turned;
+  settle(k);
 }

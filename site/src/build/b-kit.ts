@@ -24,6 +24,8 @@ export function extend(k: Kit, skin: Skin, key: string, more: string, values: Re
 }
 // Lines and bars averaged over the width of a pixel: sharp from near, an even tone from far, so nothing flickers.
 const EVEN = /* glsl */ `
+// Grain too fine to see from here is not looked up at all: it would only average out to one half.
+float nearN(vec3 q, float px, float lim){ vec3 gx = dFdx(q)*.0625, gy = dFdy(q)*.0625; if (px > lim) return .5; return textureGrad(uCloud, q*.0625, gx, gy).b; }
 vec3 pattern(vec3 c);
 float bars(float x, float a, float b, float w){ w = max(w, 1e-4); vec2 e = vec2(x - w*.5, x + w*.5), f = floor(e)*(b - a) + clamp(fract(e) - a, 0., b - a); return clamp((f.y - f.x)/w, 0., 1.); }
 float edge(float d){ float w = max(fwidth(d), 1e-6)*.75; return smoothstep(w, -w, d); }
@@ -47,7 +49,7 @@ export function cutFace(k: Kit, o: Cut): Skin {
   float a5 = fb(p*5. + 3.), a13 = fb(p*14. + 9.), d = vX + (a5 - .5)*uW.y*2.4 + (a13 - .5)*uW.y; vec3 lay = uL[0].rgb; for (int i = 1; i < 6; i++) lay = mix(lay, uL[i].rgb, smoothstep(-uW.x, uW.x, d - uL[i].a));
   float z = uS.w; vec3 q = vec3(p.x, (p.y + (p.x + p.z)*uW.w)*uW.z, p.z)*z; float w = (a13 - .5)*1.3;
   float b1 = rg(q*5. + a5*1.5), b2 = rg(q*15. + w), b3 = fb(q*42. + w), m1 = fb(p*z*vec3(9., 11., 9.) + b1*.8 + 40.), m2 = fb(p*z*27. + b2*.6 + 11.);
-  float px = length(fwidth(p)), vis = 1. - smoothstep(.0012, .006, px); float g1 = mix(.5, fb(p*z*62. + 5.), .45) + (fb(p*z*150. + 2.) - .5)*.75, g2 = n1(p*z*300.), g3 = n1(p*z*620. + 7.);
+  float px = length(fwidth(p)), vis = 1. - smoothstep(.0012, .006, px); float g1 = mix(.5, fb(p*z*62. + 5.), .45) + (fb(p*z*150. + 2.) - .5)*.75, g2 = nearN(p*z*300., px, .006), g3 = nearN(p*z*620. + 7., px, .006);
   float v = (b1 - .38)*.9*uS.x + (b2 - .38)*1.1*uS.x + (b3 - .5)*2.0*uS.x + (m1 - .5)*2.6*uS.y + (m2 - .5)*2.2*uS.y + ((g1 - .5)*2.2 + (g2 - .5)*.8*vis + (g3 - .5)*.7*vis)*uS.z;
   c = lay*vColor.rgb*exp2(v*1.55);
   c = mix(c, uStain.rgb*vColor.rgb*exp2(v), smoothstep(.56, .70, fb(p*7. + 60.))*uStain.w);
@@ -77,17 +79,17 @@ export type Stone = { c: string; c2: string; c3: string; size?: number; grain?: 
 /** Real stone from near and far: blotches, grit, pits, cracks, faint beds; moss lies on what faces up; `from` is light rising from below. */
 export function stoneSkin(k: Kit, o: Stone): Skin {
   return extend(k, { k: 'plain', c: '#ffffff', rough: 0.9 }, 'stone', /* glsl */ `
-  float z = uT.x; vec3 q = p*z; float a = fb(q*9.), b = fb(q*31. + a*2.), g = fb(q*95. + 3.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h = n1(q*330.), r = rg(q*vec3(7., 30., 7.) + a*3.);
-  float v = (a - .5)*1.7 + (b - .5)*1.5 + ((g - .5)*2.3 + (h - .5)*1.0*vis)*uT.y + (r - .4)*.8*uT.w; c = vColor.rgb*mix(uC_, uCc, smoothstep(.50, .72, fb(q*5. + 31.)*.7 + b*.3)); c = mix(uCb*vColor.rgb, c, smoothstep(-1.0, .2, v))*exp2(max(v, -.5)*.9);
-  float hole = smoothstep(.30, .16, n1(q*150. + (a - .5)*5.))*smoothstep(.42, .62, fb(q*13. + 8.))*uT.z; c *= 1. - .75*hole; float ck = smoothstep(.012, .002, abs(fb(q*vec3(7., 12., 7.) + (b - .5)*1.6 + 50.) - .5))*smoothstep(.50, .62, fb(q*9. + 77.)); c *= 1. - .5*ck;
-  vec3 N = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float up = abs(N.y); float m = smoothstep(.35, .75, up + (b - .5)*1.1 + (g - .5)*.4)*uMo.w*smoothstep(.36, .6, fb(q*6. + 90.) + uMo.w*.18); c = mix(c, uMo.rgb*(.55 + .5*g + .5*h*vis), m);
+  float z = uT.x; vec3 q = p*z; vec4 lw = n4(q*7. + 31.); float a = fb(q*9.), b = fb(q*31. + a*2.), g = fb(q*95. + 3.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h = nearN(q*330., px, .0045), r = rg(q*vec3(7., 30., 7.) + a*3.);
+  float v = (a - .5)*1.7 + (b - .5)*1.5 + ((g - .5)*2.3 + (h - .5)*1.0*vis)*uT.y + (r - .4)*.8*uT.w; c = vColor.rgb*mix(uC_, uCc, smoothstep(.50, .72, lw.r*.7 + b*.3)); c = mix(uCb*vColor.rgb, c, smoothstep(-1.0, .2, v))*exp2(max(v, -.5)*.9);
+  float hole = smoothstep(.30, .16, n1(q*150. + (a - .5)*5.))*smoothstep(.42, .62, lw.g*.5 + .28)*uT.z; c *= 1. - .75*hole; float ck = smoothstep(.012, .002, abs(fb(q*vec3(7., 12., 7.) + (b - .5)*1.6 + 50.) - .5))*smoothstep(.50, .62, lw.b*.6 + .2); c *= 1. - .5*ck;
+  vec3 N = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float up = abs(N.y); float m = smoothstep(.35, .75, up + (b - .5)*1.1 + (g - .5)*.4)*uMo.w*smoothstep(.36, .6, lw.r + uMo.w*.18); c = mix(c, uMo.rgb*(.55 + .5*g + .5*h*vis), m);
   pH = ((b*.006 + a*.006 + r*.004*uT.w)/z + g*.0022*uT.y*vis - hole*.004 - ck*.003)*uRe; pR = 0.; pE = vec3(0.); if (uUp.w > 0.) pE = uUp.rgb*exp(-max(p.y - uUy, 0.)/uUp.w)*(.25 + .5*b)*(.4 + .6*(1. - up));`,
   { uC_: o.c, uCb: o.c2, uCc: o.c3, uT: [o.size ?? 1, o.grain ?? 1, o.pits ?? 0.5, o.bed ?? 0.3], uRe: o.relief ?? 1, uMo: rgba(o.moss), uUp: ((c) => [c.r * (o.from?.[1] ?? 0), c.g * (o.from?.[1] ?? 0), c.b * (o.from?.[1] ?? 0), o.from?.[2] ?? 0] as [number, number, number, number])(new THREE.Color(o.from?.[0] ?? '#000')), uUy: o.from?.[3] ?? 0 });
 }
 /** A broken block of stone with flat faces and worn edges, one unit across: six sides plus a few split-off corners. */
 export function chunk(seed: number, o: { detail?: number; corners?: number; wear?: number; rough?: number; square?: number } = {}) {
   const r = dice(seed), pl: number[][] = [], lean = 0.55 * (1 - (o.square ?? 0.4)), add = (x: number, y: number, z: number, d: number) => { const l = Math.hypot(x, y, z); pl.push([x / l, y / l, z / l, d]); }; for (const s of [-1, 1]) { add(s, (r() - 0.5) * lean, (r() - 0.5) * lean, 0.42 + r() * 0.08); add((r() - 0.5) * lean, s, (r() - 0.5) * lean, 0.4 + r() * 0.1); add((r() - 0.5) * lean, (r() - 0.5) * lean, s, 0.42 + r() * 0.08); } for (let i = 0; i < (o.corners ?? 5); i++) add(r() < 0.5 ? -1 : 1, (r() - 0.4) * 1.6, r() < 0.5 ? -1 : 1, 0.44 + r() * 0.16);
-  const g = new THREE.IcosahedronGeometry(1, o.detail ?? 13), p = g.attributes.position, K = 26 / (o.wear ?? 1), w = o.rough ?? 0.05; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let t = 0; for (const [a, b, c, d] of pl) { const q = a * x + b * y + c * z; if (q > 0.05) t += Math.exp(-K * (d / q)); } let R = -Math.log(t) / K; R += (fbm(x * 2.2 + seed, y * 2.2, z * 2.2, 3) - 0.5) * w * 2 + (fbm(x * 7 + seed, y * 7, z * 7, 2) - 0.5) * w * 0.8; p.setXYZ(i, x * R, y * R, z * R); } g.computeVertexNormals(); return weld(g);
+  const g = new THREE.IcosahedronGeometry(1, ((d) => (d > 6 ? Math.round(d * 0.75) : d))(o.detail ?? 13)), p = g.attributes.position, K = 26 / (o.wear ?? 1), w = o.rough ?? 0.05; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let t = 0; for (const [a, b, c, d] of pl) { const q = a * x + b * y + c * z; if (q > 0.05) t += Math.exp(-K * (d / q)); } let R = -Math.log(t) / K; R += (fbm(x * 2.2 + seed, y * 2.2, z * 2.2, 3) - 0.5) * w * 2 + (fbm(x * 7 + seed, y * 7, z * 7, 2) - 0.5) * w * 0.8; p.setXYZ(i, x * R, y * R, z * R); } g.computeVertexNormals(); return weld(g);
 }
 /* ---------- grass, boards, shingles ---------- */
 /** A tuft of fine blades, all combed one way (+x) by the wind; one unit high. aX runs from root to tip. */
@@ -115,7 +117,7 @@ export function shingles(k: Kit, o: { c: string; dark: string; pale: string; row
 /** Loose ground: sand, dust and gravel at every scale; the land's own colours come in through vColor. */
 export function soil(k: Kit, o: { c?: string; dark?: string; pale?: string; grain?: number; pebbles?: number; blotch?: number; ripple?: number; size?: number; rough?: number } = {}): Skin {
   return extend(k, { k: 'plain', c: '#ffffff', rough: o.rough ?? 0.95 }, 'soil', /* glsl */ `
-  vec3 q = p*uT.w; float a = fb(q*7.), b = fb(q*27. + a*2.), g = fb(q*105.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h1a = n1(q*280.), h2a = n1(q*560. + 3.); float v = (a - .5)*1.3*uT.z + (b - .5)*1.5*uT.z + ((g - .5)*1.6 + (h1a - .5)*.8*vis + (h2a - .5)*.6*vis)*uT.x; c = uC_*vColor.rgb*exp2(v*.8);
+  vec3 q = p*uT.w; float a = fb(q*7.), b = fb(q*27. + a*2.), g = fb(q*105.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h1a = nearN(q*280., px, .0045), h2a = nearN(q*560. + 3., px, .0045); float v = (a - .5)*1.3*uT.z + (b - .5)*1.5*uT.z + ((g - .5)*1.6 + (h1a - .5)*.8*vis + (h2a - .5)*.6*vis)*uT.x; c = uC_*vColor.rgb*exp2(v*.8);
   float st = smoothstep(.70, .82, n1(q*170.)*.75 + b*.25)*uT.y, sp = smoothstep(.72, .84, n1(q*230. + 40.)*.8 + (1. - a)*.2)*uT.y; c = mix(c, uCc*vColor.rgb*(.7 + .6*h2a), sp*.7); c = mix(c, uCb*vColor.rgb*(.6 + .8*h2a), st*.75);
   float rp = 0.; if (uRi > 0.) { float w = p.x*62. + p.z*34. + (fb(p*4.) - .5)*26. + (a - .5)*5.; rp = (.5 + .5*sin(w))*uRi; c *= .86 + .22*rp; } pH = (b*.006 + a*.006)/uT.w*uT.z + (g*.0022*uT.x + st*.0016 + sp*.0012)*vis + rp*.0035; pR = 0.;`,
   { uC_: o.c ?? '#ffffff', uCb: o.dark ?? '#3a2c20', uCc: o.pale ?? '#d8c8a8', uT: [o.grain ?? 1, o.pebbles ?? 0.6, o.blotch ?? 1, o.size ?? 1], uRi: o.ripple ?? 0 });

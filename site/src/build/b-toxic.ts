@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settle } from './b-settle';
 import { type P3, D, H, at, cloth, cyl, dice, fbm, high, inPicture, mix, orb, plate, step, tube, turned } from './shape';
 import { type Kit, type Part, type Put, blend, hue } from './kit';
 import type { Skin } from './skin';
@@ -55,4 +56,5 @@ export async function toxic(k: Kit) {
   // slime that has run out on to the floor
   { const P = [[383, 367], [379.5, 373], [380, 379], [385, 382], [395, 382.6], [402, 382.6], [403.4, 387], [399, 394], [397, 400], [400, 405.5], [408, 409], [418, 409.6], [430, 407.5], [441, 403.5], [450, 399], [440, 388], [420, 378], [400, 368]].map(([u, v]) => at(u, v, -H + 0.004)), c = new THREE.CatmullRomCurve3(P.map(([x, , z]) => new THREE.Vector3(x, 0, z)), true).getPoints(120).map((q) => [Math.min(q.x, 0.004), -q.z] as [number, number]); k.add({ k: 'plain', c: '#58a800', glow: '#5cb800', power: 0.12, rough: 0.12 }, plate(c, 0.003, 0.002).rotateX(-PI / 2), { at: [0, -H + 0.0035, 0] }); for (const [u, v, r] of [[395, 384.5, 0.004], [445, 404.5, 0.006], [447, 408, 0.003], [431, 411, 0.004], [377, 368, 0.003]]) { const q = at(u, v, -H); k.add({ k: 'plain', c: '#58a800', glow: '#5cb800', power: 0.12, rough: 0.12 }, orb(r, 12), { at: [q[0], -H + 0.002, q[2]], size: [1.3, 0.3, 1] }); } }
   k.lamp([0.62, 0.12, -0.58], '#90ff20', 0.035, 0.5); k.lamp([0.5, 0.06, -0.80], '#90ff20', 0.014, 0.3); k.lamp([-0.09, -0.3, -0.72], '#80ff10', 0.02, 0.3);
+  settle(k);
 }

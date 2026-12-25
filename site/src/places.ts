@@ -8,7 +8,7 @@ export type Place = {
   top: V4; // colour overhead + height where it is reached
   lit: V4; dark: V4; under: V4; // clouds: lit from above + amount, own shade + drift, lit from below + how fast that fades upwards
   lamp: V4; at: V4; // sun or moon: colour + radius; bearing, height, glow, kind (0 sun, 1 moon, 2 earth)
-  stars?: number; dust?: number; flash?: number; nebula?: V4;
+  stars?: number; dust?: number; nebula?: V4;
   soil: V4; // tint of the ground + sea roughness
   seep?: V4; // light or water in the ground: colour + kind (1 glowing, 2 wet). For seas: the shallow colour
   spill: V4; // light thrown on the ground by the block + depth of its shadow
@@ -18,7 +18,7 @@ export type Place = {
   beacon?: { from: string; drop: number; reach: number; wide: number; every: number; tint: V3 }; // a lighthouse: which thing, how far below its tip the lamp is, length and end radius of the beams, seconds a turn
   lamps?: V4[]; // tunnel mouths in the cut faces, in picture units: middle, half width, half height
 };
-export const pack = (p: Place) => [p.haze, p.top, p.lit, p.dark, p.under, p.lamp, p.at, [p.stars ?? 0, p.dust ?? 0, p.flash ?? 0, 0], p.nebula ?? [0, 0, 0, 0], p.soil, p.seep ?? [0, 0, 0, 0], p.spill, p.lay ?? [0.42, 0, 1, 0], p.sunHaze].flat();
+export const pack = (p: Place) => [p.haze, p.top, p.lit, p.dark, p.under, p.lamp, p.at, [p.stars ?? 0, p.dust ?? 0, 0, 0], p.nebula ?? [0, 0, 0, 0], p.soil, p.seep ?? [0, 0, 0, 0], p.spill, p.lay ?? [0.42, 0, 1, 0], p.sunHaze].flat();
 
 const all: V3[] = [[0.5, 1.05, -0.53]], low: V3[] = [[0.5, -0.3, -0.53]];
 /** Things adrift all around the block: motes, seeds, ash. */
@@ -137,7 +137,7 @@ export const PLACES: Record<string, Place> = {
   },
   'toxic-spill': {
     sky: 'deck', land: 'works', ground: 'slime',
-    haze: [0.19, 0.29, 0.13, 6], sunHaze: [0.42, 0.60, 0.16, 1.5], top: [0.035, 0.055, 0.045, 0.5], lit: [0.14, 0.19, 0.13, 1], dark: [0.030, 0.045, 0.034, 0.0012], under: [0.36, 0.56, 0.10, 3.6], lamp: [0.8, 1, 0.5, 0], at: [0.35, 0.05, 0.12, 0], flash: 0.6,
+    haze: [0.19, 0.29, 0.13, 6], sunHaze: [0.42, 0.60, 0.16, 1.5], top: [0.035, 0.055, 0.045, 0.5], lit: [0.14, 0.19, 0.13, 1], dark: [0.030, 0.045, 0.034, 0.0012], under: [0.36, 0.56, 0.10, 3.6], lamp: [0.8, 1, 0.5, 0], at: [0.35, 0.05, 0.12, 0],
     soil: [1.1, 1.15, 1.0, 0], seep: [0.42, 1, 0.04, 1], spill: [0.28, 0.70, 0.02, 0.5], glow: [0.55, 1, 0.02, 0.7], water: [0.8, 1, 0.3],
     dots: [plume([[0.75, 0.02, -0.80], [0.6, 0.02, -0.5], [0.3, 0.02, -0.6]], [0.46, 0.72, 0.16], 0.18, [0.06, 0.26], 0.05, 0.08, 50), motes([0.66, 1, 0.24], 150, 0.9, 0.007, [0.01, 0.045, -0.01]), bank([0.30, 0.46, 0.16], 0.15)],
   },
@@ -149,7 +149,7 @@ export const PLACES: Record<string, Place> = {
   },
   hell: {
     sky: 'cave', land: 'inferno', ground: 'lava',
-    haze: [0.42, 0.075, 0.02, 5], sunHaze: [0.80, 0.22, 0.04, 1.5], top: [0.035, 0.008, 0.008, 0.5], lit: [0.075, 0.030, 0.030, 1], dark: [0.022, 0.008, 0.008, 0], under: [0.78, 0.16, 0.03, 3], lamp: [1, 0.3, 0.05, 0], at: [0.35, 0.03, 0.22, 0], flash: 0.8,
+    haze: [0.42, 0.075, 0.02, 5], sunHaze: [0.80, 0.22, 0.04, 1.5], top: [0.035, 0.008, 0.008, 0.5], lit: [0.075, 0.030, 0.030, 1], dark: [0.022, 0.008, 0.008, 0], under: [0.78, 0.16, 0.03, 3], lamp: [1, 0.3, 0.05, 0], at: [0.35, 0.03, 0.22, 0],
     soil: [1.5, 1.15, 1.1, 0], seep: [1, 0.30, 0.04, 1], spill: [0.80, 0.18, 0.02, 0.5], glow: [1, 0.28, 0.04, 1],
     dots: [embers([1, 0.52, 0.14], 260), motes([0.42, 0.34, 0.32], 200, 0.8, 0.009, [0.03, -0.08, -0.01]), plume([[0.4, 0.02, -0.42], [0.62, 0.02, -0.55]], [0.20, 0.10, 0.09], 0.28, [0.06, 0.32], 0.08, 0.08, 46), bank([0.34, 0.08, 0.04], 0.14)],
   },

@@ -18,9 +18,6 @@ export const grain = (() => {
 
 /** How far the viewer has walked around the block, in radians. */
 export const facing = { yaw: 0 };
-/** Extra light on the block while lightning strikes. */
-export const strike = { value: 0 };
-const calm = { value: 0 };
 
 const loader = new THREE.TextureLoader();
 async function texture(url: string, aniso: number) {
@@ -29,13 +26,19 @@ async function texture(url: string, aniso: number) {
   return t;
 }
 
-// An all-round picture: joined left to right, and never shrunk, so no line shows at the join.
-async function around(url: string) { const t = await texture(url, 1); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
+// An all-round picture, joined left to right. The far land keeps smaller copies of itself, so distant windows and ridges
+// do not sparkle (src/moods.ts works out which copy to read, so no line shows at the join). Its colour is stored multiplied
+// by its see-through amount, or the smaller copies would pick up a dark edge from the empty sky.
+async function around(url: string, far: boolean) {
+  const t = await texture(url, far ? 4 : 1); t.wrapS = THREE.RepeatWrapping;
+  if (far) t.premultiplyAlpha = true; else { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+  return t;
+}
 // Pictures several worlds share are kept while any loaded world still needs them.
 const shared = new Map<string, { users: number; map: Promise<THREE.Texture> }>();
 function borrow(name: string, aniso: number) {
   const url = `${import.meta.env.BASE_URL}${name}.webp`; let s = shared.get(url);
-  if (!s) { s = { users: 0, map: /ground|veil/.test(name) ? texture(url, aniso).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }) : around(url) }; shared.set(url, s); s.map.catch(() => shared.delete(url)); }
+  if (!s) { s = { users: 0, map: /ground|veil/.test(name) ? texture(url, aniso).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }) : around(url, /land/.test(name)) }; shared.set(url, s); s.map.catch(() => shared.delete(url)); }
   s.users++; return s.map;
 }
 function giveBack(name: string) { const url = `${import.meta.env.BASE_URL}${name}.webp`, s = shared.get(url); if (s && !--s.users) { shared.delete(url); void s.map.then((t) => t.dispose()); } }
@@ -57,7 +60,7 @@ const linear = (c: number[]): RGB => { const g = (c[0] + c[1] + c[2]) / 3; retur
 export class World {
   readonly scene = new THREE.Scene(); readonly group = new THREE.Group();
   readonly wipe = { value: new THREE.Vector2(0, 0) }; // x = edge position, y = which side to hide (0 = off)
-  private alpha = { value: 1 }; private movers: ((t: number) => void)[] = []; private light: THREE.DirectionalLight | null = null; private env: THREE.WebGLRenderTarget | null = null; private beat = 0; private lively = false;
+  private alpha = { value: 1 }; private movers: ((t: number) => void)[] = []; private light: THREE.DirectionalLight | null = null; private env: THREE.WebGLRenderTarget | null = null; private lively = false;
   place: Place | null = null; packed: number[] = []; private borrowed: string[] = [];
   private constructor(readonly meta: Meta, readonly kind: Kind, readonly scenery: Scenery) { this.scene.add(this.group); }
 
@@ -66,7 +69,7 @@ export class World {
     const aniso = renderer.capabilities.getMaxAnisotropy(), [[sky, land, ground, veil], build] = await Promise.all([Promise.all(names.map((n) => borrow(n, aniso))), BUILD[id]()]);
     const w = new World(meta, kind, { sky, land, ground, veil: veil ?? null }); w.place = place; w.borrowed = names; if (place) w.packed = pack(place);
 
-    const shared: Shared = { time, wipe: w.wipe, strike: kind === 2 || place?.flash ? strike : calm, expose: { value: 1 }, env: null, cloud: weather(renderer) }, kit = new Kit(shared, place, w.alpha, facing, hurry);
+    const shared: Shared = { time, wipe: w.wipe, expose: { value: 1 }, env: null, cloud: weather(renderer) }, kit = new Kit(shared, place, w.alpha, facing, hurry);
     // the sun stands where the sky shows it, brought round a little so the near faces catch some light
     const b = (place?.at[0] ?? 0.6) + 0.75, up = Math.max((place?.at[1] ?? 0.3) + 0.3, 0.62), flat = Math.cos(up); kit.sun = { dir: [(0.7596 * Math.cos(b) + 0.652 * Math.sin(b)) * flat, Math.sin(up), (-0.6504 * Math.cos(b) + 0.758 * Math.sin(b)) * flat] };
     await build(kit); await kit.finish();
@@ -106,7 +109,7 @@ export class World {
     this.light?.shadow.map?.dispose(); this.light?.dispose(); this.env?.dispose(); this.borrowed.forEach(giveBack);
   }
 
-  move(t: number) { for (const m of this.movers) m(t); if (this.light && this.lively && this.beat++ % 3 === 0) this.light.shadow.needsUpdate = true; }
+  move(t: number) { for (const m of this.movers) m(t); if (this.light && this.lively) this.light.shadow.needsUpdate = true; }
   /** hide: 0 = fully shown. reveal runs 0..1. */
   show(edge: number, side: -1 | 0 | 1, alpha: number) { this.wipe.value.set(edge, side); this.alpha.value = alpha; }
 }

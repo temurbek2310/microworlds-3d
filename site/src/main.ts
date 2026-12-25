@@ -3,7 +3,7 @@ import '@fontsource/barlow-condensed/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import './style.css';
 import * as THREE from 'three';
-import { World, type Shot, facing, grain, strike } from './world';
+import { World, type Shot, facing, grain } from './world';
 import { airFrag, moodFrag, moodVert } from './moods';
 
 // the collection in its own numbering; the guest edition comes last
@@ -38,7 +38,7 @@ async function start() {
   const pivot = new THREE.Vector3(0.5, -shot.H * 0.35, -shot.D / 2), side = new THREE.Vector3(1, 0, 0).applyQuaternion(home.quat);
 
   const slots = () => Array.from({ length: 14 }, () => new THREE.Vector4());
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: moodVert, fragmentShader: moodFrag, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 0 }, uTime: time, uNoise: grain, uEye: { value: camera.position }, uInv: { value: new THREE.Matrix4() }, uBlock: { value: new THREE.Vector3(shot.H, shot.D, 0) }, uHorizon: { value: -0.2 }, uPA: { value: slots() }, uPB: { value: slots() }, uVeil: { value: null }, uSkyA: { value: null }, uLandA: { value: null }, uGroundA: { value: null }, uSkyB: { value: null }, uLandB: { value: null }, uGroundB: { value: null }, uFlash: { value: new THREE.Vector2() } } }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: moodVert, fragmentShader: moodFrag, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 0 }, uTime: time, uNoise: grain, uEye: { value: camera.position }, uInv: { value: new THREE.Matrix4() }, uBlock: { value: new THREE.Vector3(shot.H, shot.D, 0) }, uHorizon: { value: -0.2 }, uPA: { value: slots() }, uPB: { value: slots() }, uVeil: { value: null }, uSkyA: { value: null }, uLandA: { value: null }, uGroundA: { value: null }, uSkyB: { value: null }, uLandB: { value: null }, uGroundB: { value: null } } }));
   const outside = new THREE.Scene(), air = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
   const wall = new THREE.Mesh(back.geometry, new THREE.ShaderMaterial({ vertexShader: moodVert, fragmentShader: airFrag, depthTest: false, depthWrite: false, uniforms: { uAir: { value: air.texture } } }));
   back.frustumCulled = wall.frustumCulled = false; wall.renderOrder = 0; outside.add(back); scene.add(wall);
@@ -147,14 +147,6 @@ async function start() {
     back.material.uniforms.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     caption.style.opacity = String(clamp(1 - (zoom - 1.04) / 0.16, 0, 1)); // step aside when zoomed in
   }
-  // Distant lightning: one soft double flicker every ten seconds or so, somewhere in view.
-  let struck = -1;
-  function storm(t: number) {
-    const n = Math.floor(t / 10.5), s = t - n * 10.5 - 4 - ((n * 0.618) % 1) * 4, wild = (w: World | null) => w?.kind === 2 || !!w?.place?.flash, on = (wild(now) || wild(incoming)) && !calm.matches;
-    if (n !== struck) { struck = n; back.material.uniforms.uFlash.value.y = -facing.yaw + (((n * 0.377) % 1) - 0.5) * 1.1; }
-    const v = s < 0 || !on ? 0 : Math.min(1, s / 0.05) * Math.exp(-s * 5) * 0.75 + (s > 0.42 ? Math.min(1, (s - 0.42) / 0.06) * Math.exp(-(s - 0.42) * 2.6) * 0.6 : 0);
-    back.material.uniforms.uFlash.value.x = v < 0.002 ? 0 : v; strike.value = v * 0.4;
-  }
   let before = performance.now(), frozen = false, slow = 0, count = 0;
   // If a device cannot keep up, draw slightly fewer pixels instead of stuttering.
   function pace(ms: number) {
@@ -171,7 +163,6 @@ async function start() {
       // left alone, the view strolls slowly all the way around the block
       const idle = !held && t - last > 6000 && !calm.matches;
       stroll += ((idle ? 0.07 : 0) - stroll) * (1 - Math.exp(-dt * (idle ? 0.8 : 6))); yawTo += stroll * dt;
-      storm(time.value);
     }
     if (incoming) {
       wiped = Math.min(1, wiped + dt / (calm.matches ? 0.01 : 1.5));
@@ -188,7 +179,7 @@ async function start() {
 
   if (import.meta.env.DEV) Object.assign(window, { mw: {
     pose(id: string, y = 0, t = 0, clock = 0, z = 1) { frozen = true; yaw = yawTo = THREE.MathUtils.degToRad(y); tilt = tiltTo = THREE.MathUtils.degToRad(t); zoom = zoomTo = z; time.value = clock; return go(id).then(() => { settle(); place(); now?.move(clock); now?.move(clock); }); },
-    storm(t: number) { time.value = t; storm(t); }, world: () => now, THREE, renderer, camera,
+    world: () => now, THREE, renderer, camera,
     free() { frozen = false; camera.clearViewOffset(); },
     // magnify part of the frame: x, y, size as fractions of the window
     look(x = 0, y = 0, k = 1) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, x * W, y * H, k * W, k * H); },

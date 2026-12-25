@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { D, H, type P3, type Form, clamp, dice, fbm, step, sculpting, raw, spot } from './shape';
-import { paint, type Shared, type Skin } from './skin';
+import { isCalm, paint, type Shared, type Skin } from './skin';
 import type { Place } from '../places';
 
 export type RGB = [number, number, number];
@@ -34,7 +34,7 @@ export class Part {
     const mesh = new THREE.InstancedMesh(h, this.kit.skin(skin), all.length), c = new THREE.Color(); all.forEach((p, i) => { mesh.setMatrixAt(i, matrix(p)); mesh.setColorAt(i, p.tint ? c.setRGB(...p.tint) : c.setRGB(1, 1, 1)); });
     mesh.frustumCulled = false; this.dress(mesh, skin); this.group.add(mesh); return this;
   }
-  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = !(s.calm && !s.quiet); if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; }
+  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = !(isCalm(s) && !s.quiet); if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; }
   async finish() {
     for (const [skin, b] of this.buckets) { await this.kit.rest(); const g = new THREE.BufferGeometry(), join = (a: number[][], w: number) => { const out = new Float32Array(b.n * w); let o = 0; for (const p of a) { out.set(p, o); o += p.length; } return new THREE.BufferAttribute(out, w); };
       g.setAttribute('position', join(b.pos, 3)); g.setAttribute('normal', join(b.nor, 3)); g.setAttribute('aLoc', join(b.loc, 3)); g.setAttribute('aX', join(b.x, 1)); g.setAttribute('color', join(b.col, 3));

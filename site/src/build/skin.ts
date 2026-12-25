@@ -29,7 +29,7 @@ export function weather(r: THREE.WebGLRenderer) {
 
 const HEAD = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uCloud; uniform float uTime; uniform vec2 uWipe; uniform vec3 uC2_; uniform vec3 uC3_; uniform vec4 uPat; uniform vec4 uGrid; uniform vec4 uGlowC; uniform vec4 uLay[4]; uniform vec4 uLayD; uniform vec4 uLayG; uniform vec4 uVein; uniform float uStrike; uniform float uExpose;
+uniform sampler3D uCloud; uniform float uTime; uniform vec2 uWipe; uniform vec3 uC2_; uniform vec3 uC3_; uniform vec4 uPat; uniform vec4 uGrid; uniform vec4 uGlowC; uniform vec4 uLay[4]; uniform vec4 uLayD; uniform vec4 uLayG; uniform vec4 uVein; uniform float uExpose;
 #define uC2 (uC2_*vColor.rgb)
 #define uC3 (uC3_*vColor.rgb)
 varying vec3 vLoc; varying vec3 vPlace; varying float vX;
@@ -93,8 +93,8 @@ vec3 pattern(vec3 c){
   float a = fb(p*7.), f = fb(p*60.), r = rg(p*vec3(12., 5., 12.)); float st = 1. - smoothstep(.35, .85, abs(vX)); c = mix(c, uC2, clamp(st*.9 + smoothstep(.5, .75, a)*.25, 0., 1.)); c = mix(c, uC3, st*smoothstep(.45, .75, r)*.55); c *= .88 + .2*f; pH = (f*.003 + r*st*.012 + a*.003)*s; pR = -st*.35; c += pow(n1(p*600.), 24.)*.5*(1. - st);
 #elif KIND == 8
   // building front: windows set back in a frame, some lit
-  vec2 u = faceUv(fn); if (abs(fn.y) > .6) { float n = fb(p*50.); c = uC3*(.7 + .5*n); pH = n*.002; } else { vec2 q = u / uGrid.xy, id = floor(q), f = fract(q) - .5; float w = uGrid.w, in1 = smoothstep(.5 - w*.5, .5 - w*.5 - .05, abs(f.x))*smoothstep(.5 - w*.8, .5 - w*.8 - .06, abs(f.y)), far = smoothstep(.3, .75, max(fwidth(q.x), fwidth(q.y))), t = h1(id + floor(fn.xz*3.)*7.), n = fb(p*60.), lit = step(1. - uGrid.z, t);
-    in1 = mix(in1, (1. - w)*(1. - w*1.6), far); lit = mix(lit, uGrid.z, far); vec3 glass = uC2 * (.55 + .7*h1(id*1.7)) * (.7 + .6*fb(vec3(u*7., 2.))); c = mix(c*(.75 + .4*n), glass, in1); pE += in1*lit*uGlowC.rgb*(.55 + .6*h1(id*2.3)); pH = (-in1*.004 + n*.0012)*(1. - far); pR = -in1*.62; pM = in1*.25; }
+  vec2 u = faceUv(fn); if (abs(fn.y) > .6) { float n = fb(p*50.); c = uC3*(.7 + .5*n); pH = n*.002; } else { vec2 q = u / uGrid.xy, id = floor(q), f = fract(q) - .5; float w = uGrid.w; vec2 aw = fwidth(q)*.7; float in1 = smoothstep(.5 - w*.5 + aw.x, .5 - w*.5 - .05 - aw.x, abs(f.x))*smoothstep(.5 - w*.8 + aw.y, .5 - w*.8 - .06 - aw.y, abs(f.y)), far = smoothstep(.15, .5, max(fwidth(q.x), fwidth(q.y))), t = h1(id + floor(fn.xz*3.)*7.), n = fb(p*60.), lit = step(1. - uGrid.z, t);
+    in1 = mix(in1, (1. - w)*(1. - w*1.6), far); lit = mix(lit, uGrid.z, far); vec3 glass = uC2 * (.55 + .7*mix(h1(id*1.7), .5, far)) * (.7 + .6*fb(vec3(u*7., 2.))); c = mix(c*(.75 + .4*n), glass, in1); pE += in1*lit*uGlowC.rgb*(.55 + .6*mix(h1(id*2.3), .5, far)); pH = (-in1*.004 + n*.0012)*(1. - far); pR = -in1*.62; pM = in1*.25; }
 #elif KIND == 9
   float f = fb(p*30.), g = n1(vec3(p.x*8., p.y*220., p.z*8.)), ru = smoothstep(.55, .75, fb(p*17. + 5.))*uPat.w; c = mix(c*(.82 + .3*f), uC2*(.5 + .9*n1(p*150.)), ru); pH = f*.0012 + ru*.002*n1(p*150.); pR = (g - .5)*.16 + ru*.5; pM = -ru*.8;
 #elif KIND == 10
@@ -102,10 +102,10 @@ vec3 pattern(vec3 c){
   vec3 q = p*vec3(9., 9., 9.) + vec3(uTime*.05, 0., -uTime*.035); float a = fb(q + fb(q*1.7)*1.4), cr = rg(q*1.3 + a*2.), k = smoothstep(.40, .78, a*.6 + cr*.45); c = uC2*(.35 + .4*a); pE += mix(uGlowC.rgb*vec3(.45, .16, .1), mix(uGlowC.rgb, uC3, smoothstep(.55, 1., k)), k) * (.10 + 1.7*k*k) * uGlowC.a; pH = (1. - k)*.009; pR = .15;
 #elif KIND == 11
   // roof: rows of shingles or tiles
-  vec2 u = vec2(abs(fn.x) > abs(fn.z) ? vLoc.z : vLoc.x, vLoc.y) / s * vec2(48., 60.); float row = floor(u.y); u.x += mod(row, 2.)*.5; float t = h1(vec2(floor(u.x), row)), fx = fract(u.x), fy = fract(u.y); c = mix(c, uC2, t*.6)*(.7 + .45*t)*(.75 + .4*fb(p*60.)); float j = smoothstep(.0, .12, min(fx, 1. - fx)); c *= .55 + .45*j; c *= .6 + .4*smoothstep(1., .72, fy); pH = ((1. - fy)*.004 + j*.0015)*s;
+  vec2 u = vec2(abs(fn.x) > abs(fn.z) ? vLoc.z : vLoc.x, vLoc.y) / s * vec2(48., 60.); float vis = 1. - smoothstep(.3, .8, max(fwidth(u.x), fwidth(u.y))); float row = floor(u.y); u.x += mod(row, 2.)*.5; float t = mix(.5, h1(vec2(floor(u.x), row)), vis), fx = mix(.5, fract(u.x), vis), fy = mix(.35, fract(u.y), vis); c = mix(c, uC2, t*.6)*(.7 + .45*t)*(.75 + .4*fb(p*60.)); float j = smoothstep(.0, .12, min(fx, 1. - fx)); c *= .55 + .45*j; c *= .6 + .4*smoothstep(1., .72, fy); pH = ((1. - fy)*.004 + j*.0015)*s;
 #elif KIND == 12
   // sixteen squares to a block
-  vec3 g = floor(vLoc*uPat.w*16. - fn*.02 + .001); float t = h13(g), t2 = h13(floor(g/2.)); c = mix(c, uC2, step(.62, t)*.8); c = mix(c, uC3, step(.86, t2)*.45); c *= .84 + .3*t;
+  vec3 at = vLoc*uPat.w*16. - fn*.02 + .001, g = floor(at), fw = fwidth(at); float px = max(fw.x, max(fw.y, fw.z)), vis = 1. - smoothstep(.35, .9, px), vis2 = 1. - smoothstep(.7, 1.8, px); float t = mix(.5, h13(g), vis), t2 = h13(floor(g/2.)); c = mix(c, uC2, mix(.38, step(.62, t), vis)*.8); c = mix(c, uC3, mix(.14, step(.86, t2), vis2)*.45); c *= .84 + .3*t;
 #elif KIND == 13
   // water: moving ripples, foam where it is shallow
   vec3 q = vec3(vPlace.x, 0., vPlace.z) / s; float t = uTime; float a = fb(q*11. + vec3(t*.10, t*.18, -t*.07)), b = fb(q*31. + vec3(-t*.22, t*.35, t*.18)), r = 1. - abs(2.*n1(q*17. + vec3(t*.2, t*.3, t*.1) + a*2.) - 1.);
@@ -156,7 +156,7 @@ vec3 pattern(vec3 c){
 }
 vec3 nudge(vec3 at, vec3 n, float h){ vec3 a = dFdx(at), b = dFdy(at), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1); vec3 g = sign(d) * (dFdx(h)*r1 + dFdy(h)*r2); return normalize(abs(d)*n - g); }`;
 
-export type Shared = { time: { value: number }; wipe: { value: THREE.Vector2 }; strike: { value: number }; expose: { value: number }; env: THREE.Texture | null; cloud: THREE.Texture };
+export type Shared = { time: { value: number }; wipe: { value: THREE.Vector2 }; expose: { value: number }; env: THREE.Texture | null; cloud: THREE.Texture };
 const col = (c: THREE.ColorRepresentation | undefined, d: THREE.ColorRepresentation) => new THREE.Color(c ?? d);
 /** One slow breeze for everything that grows. It crosses the block as a wave, swells and dies away, and leans each plant from its root (aX: 0 at the root, 1 at the tip).
  *  How far depends on the plant's height, with a ceiling, so big fronds only stir. */
@@ -168,11 +168,13 @@ const BREEZE = `#ifdef USE_INSTANCING
   mat3 im = mat3(instanceMatrix); transformed += (push*im)/vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
  }
 #endif`;
+/** Leaves are always calm: they are far smaller than a pixel apart. */
+export const isCalm = (s: Skin) => s.calm ?? s.k === 'leaf';
 export function paint(s: Skin, g: Shared) {
-  const k = s.k ?? 'plain', c = col(s.c, 0xffffff), c2 = s.c2 !== undefined ? col(s.c2, 0) : c.clone().multiplyScalar(0.45), c3 = s.c3 !== undefined ? col(s.c3, 0) : c.clone().multiplyScalar(1.3), glow = col(s.glow, 0), vec = (q: THREE.Color, w: number) => new THREE.Vector4(q.r, q.g, q.b, w), lay = s.layers ?? [[0, s.c]], at = (i: number) => lay[i];
+  const k = s.k ?? 'plain', calm = isCalm(s), c = col(s.c, 0xffffff), c2 = s.c2 !== undefined ? col(s.c2, 0) : c.clone().multiplyScalar(0.45), c3 = s.c3 !== undefined ? col(s.c3, 0) : c.clone().multiplyScalar(1.3), glow = col(s.glow, 0), vec = (q: THREE.Color, w: number) => new THREE.Vector4(q.r, q.g, q.b, w), lay = s.layers ?? [[0, s.c]], at = (i: number) => lay[i];
   const m = new THREE.MeshStandardMaterial({ color: k === 'wall' ? 0xffffff : c, roughness: s.rough ?? (k === 'water' ? 0.12 : k === 'metal' ? 0.42 : k === 'crystal' ? 0.12 : 0.9), metalness: s.metal ?? (k === 'metal' ? 0.85 : 0), vertexColors: true, side: s.two ? THREE.DoubleSide : THREE.FrontSide, transparent: s.clear !== undefined, opacity: s.clear ?? 1, envMap: g.env, envMapIntensity: s.env ?? 1, depthWrite: s.clear === undefined });
-  m.defines = { ...m.defines, KIND: KINDS.indexOf(k), ...(s.calm ? { CALM: '' } : {}) };
-  const u = { uCloud: { value: g.cloud }, uTime: g.time, uWipe: g.wipe, uStrike: g.strike, uExpose: g.expose, uC2_: { value: c2 }, uC3_: { value: c3 }, uPat: { value: new THREE.Vector4(s.size ?? 1, s.bump ?? 1, s.sway ?? (k === 'leaf' ? 1 : 0), k === 'wall' ? s.flat ?? 2.5 : k === 'pixel' ? s.flat ?? 14 : s.flat ?? (k === 'metal' ? 0.4 : k === 'water' ? 1 : 0)) }, uGrid: { value: new THREE.Vector4(...(s.grid ?? (k === 'wood' ? [45, 0, 0, 0] : [0.02, 0.02, 0, 0.3]))) }, uGlowC: { value: vec(glow, s.power ?? 1) },
+  m.defines = { ...m.defines, KIND: KINDS.indexOf(k), ...(calm ? { CALM: '' } : {}) };
+  const u = { uCloud: { value: g.cloud }, uTime: g.time, uWipe: g.wipe, uExpose: g.expose, uC2_: { value: c2 }, uC3_: { value: c3 }, uPat: { value: new THREE.Vector4(s.size ?? 1, s.bump ?? 1, s.sway ?? (k === 'leaf' ? 1 : 0), k === 'wall' ? s.flat ?? 2.5 : k === 'pixel' ? s.flat ?? 14 : s.flat ?? (k === 'metal' ? 0.4 : k === 'water' ? 1 : 0)) }, uGrid: { value: new THREE.Vector4(...(s.grid ?? (k === 'wood' ? [45, 0, 0, 0] : [0.02, 0.02, 0, 0.3]))) }, uGlowC: { value: vec(glow, s.power ?? 1) },
     uLay: { value: [0, 1, 2, 3].map((i) => vec(col(at(i)?.[1], s.c), 1)) }, uLayD: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => at(i)?.[0] ?? 0)) }, uLayG: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => at(i)?.[2] ?? 0)) }, uVein: { value: vec(col(s.vein?.[0], 0), s.vein?.[1] ?? 0) } };
   m.onBeforeCompile = (p) => {
     Object.assign(p.uniforms, u);
@@ -184,11 +186,11 @@ export function paint(s: Skin, g: Shared) {
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uWipe.y != 0.) { float d = vPlace.x + vPlace.z + (fb(vec3(vPlace.xy*6. + vPlace.z*5., 1.)) - .5)*.16 - uWipe.x; if (d*uWipe.y > 0.) discard; }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = pattern(diffuseColor.rgb); diffuseColor.a = min(1., diffuseColor.a*pA);')
       // leaves are lit alike from both sides, or each one blinks as it turns past the eye
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + (s.calm && k === 'leaf' ? '\n normal = normalize(normalize(vNormal) + 1.1*(viewMatrix*vec4(0., 1., 0., 0.)).xyz);' : ''))
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + (calm && k === 'leaf' ? '\n normal = normalize(normalize(vNormal) + 1.1*(viewMatrix*vec4(0., 1., 0., 0.)).xyz);' : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + pR, .04, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = clamp(metalnessFactor + pM, 0., 1.);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = nudge(-vViewPosition, normal, pH*uPat.y);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pE' + (k === 'plain' || k === 'metal' || k === 'cloth' || k === 'leaf' || k === 'grain' || k === 'pixel' || k === 'rock' || k === 'bark' ? ' + uGlowC.rgb*uGlowC.a' : '') + ' + diffuseColor.rgb*uStrike;');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { float far = smoothstep(.0015, .008, length(fwidth(vPlace))); vec3 flat_ = normal; normal = nudge(-vViewPosition, normal, pH*uPat.y*(1. - .75*far)); roughnessFactor = min(1., roughnessFactor + far*.25 + min(.3, (1. - dot(flat_, normal))*2.)); }')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pE' + (k === 'plain' || k === 'metal' || k === 'cloth' || k === 'leaf' || k === 'grain' || k === 'pixel' || k === 'rock' || k === 'bark' ? ' + uGlowC.rgb*uGlowC.a' : '') + ';');
   };
-  m.customProgramCacheKey = () => 'mw' + k + (s.calm ? '~' : ''); return m;
+  m.customProgramCacheKey = () => 'mw' + k + (calm ? '~' : ''); return m;
 }

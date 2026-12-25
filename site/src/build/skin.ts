@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Materials worked out in the shader: no pictures. Every surface is real matter that reacts to light.
 export type Skin = {
-  k?: 'plain' | 'rock' | 'wall' | 'grain' | 'wood' | 'brick' | 'leaf' | 'snow' | 'facade' | 'metal' | 'lava' | 'tiles' | 'pixel' | 'water' | 'bark' | 'cloth' | 'crystal' | 'crag' | 'surf';
+  k?: 'plain' | 'rock' | 'wall' | 'grain' | 'wood' | 'brick' | 'leaf' | 'snow' | 'facade' | 'metal' | 'lava' | 'tiles' | 'pixel' | 'water' | 'bark' | 'cloth' | 'crystal' | 'crag' | 'surf' | 'basalt' | 'scoria' | 'magma';
   c: THREE.ColorRepresentation; c2?: THREE.ColorRepresentation; c3?: THREE.ColorRepresentation; // main, second (hollows, joints), accent
   size?: number; // how large the pattern is, 1 = usual
   bump?: number; rough?: number; metal?: number; glow?: THREE.ColorRepresentation; power?: number; clear?: number; two?: boolean; sway?: number;
@@ -13,7 +13,7 @@ export type Skin = {
   env?: number; calm?: boolean; stand?: boolean; quiet?: boolean; // calm: fine detail melts away before it gets smaller than a pixel, so nothing flickers in motion
   // stand: planks run upwards; quiet: throws no shadow
 };
-const KINDS = ['plain', 'rock', 'wall', 'grain', 'wood', 'brick', 'leaf', 'snow', 'facade', 'metal', 'lava', 'tiles', 'pixel', 'water', 'bark', 'cloth', 'crystal', 'crag', 'surf'];
+const KINDS = ['plain', 'rock', 'wall', 'grain', 'wood', 'brick', 'leaf', 'snow', 'facade', 'metal', 'lava', 'tiles', 'pixel', 'water', 'bark', 'cloth', 'crystal', 'crag', 'surf', 'basalt', 'scoria', 'magma'];
 
 // Four kinds of noise worked out once by the graphics card, so that surfaces only have to look them up.
 let cloud: THREE.WebGL3DRenderTarget | null = null;
@@ -43,6 +43,11 @@ float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
 float h13(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
 // across and up on whichever face this is
 vec2 faceUv(vec3 n){ vec3 a = abs(n); return a.y > max(a.x, a.z) ? vLoc.xz : a.x > a.z ? vLoc.zy : vLoc.xy; }
+#if KIND >= 19
+// Grain that is always a few pixels wide, near or far: sharp at every zoom, yet never finer than the screen can hold still.
+float dot1(){ return max(1e-5, abs(dFdx(vViewPosition.x/vViewPosition.z))*abs(vViewPosition.z)); }
+vec3 crisp(vec3 v, float px, float wide){ float l = clamp(-log2(px*wide), 3., 10.), a = floor(l), t = smoothstep(0., 1., l - a), f = exp2(a); return mix(n4(v*f + 3.).rba - .5, n4(v*f*2. + 7.).rba - .5, t)/sqrt(t*t + (1. - t)*(1. - t)); } // x: fine, yz: coarser
+#endif
 vec3 pattern(vec3 c){
   float s = uPat.x; vec3 p = vLoc / s; vec3 fn = normalize(cross(dFdx(vLoc), dFdy(vLoc)) + 1e-12);
 #if KIND == 0
@@ -119,6 +124,28 @@ vec3 pattern(vec3 c){
   float dk = mix(smoothstep(.1, .52, bed*.75 + a*.3 + f*.12), smoothstep(.02, .34, fl*.8 + a*.3), uGrid.y); c = mix(uC2*(.6 + .8*f), c, dk); c = mix(c, vec3(.75, .68, .62)*vColor.rgb, smoothstep(.62, .8, bed*.6 + e2*.5)*.4*smoothstep(-.1, .5, vX)); c *= (1. - .8*cr) * mix(.3, 1., smoothstep(-.75, .25, vX + (a - .5)*.5)) * mix(1., .38, wet);
   float fp = length(fwidth(vPlace)), near = 1. - smoothstep(.0004, .0020, fp); f *= mix(.25, 1., near); e2 *= near;
   pH = (.18 + .82*near)*(bed*.0075*(1. - .7*uGrid.y) + f*.0045 + e2*.0022 - cr*.006*(1. - uGrid.y))*s; pR = -.5*wet;
+#elif KIND == 19
+  // cooled lava: a wrinkled skin where vX counts the wrinkles, or bedded cliff (flat = 1); ruddy beside the melt
+  float a = fb(p*9.), b = fb(p*38.), g = fb(p*130.), fp = length(fwidth(vPlace)), px = dot1(), near = 1. - smoothstep(.0030, .0090, fp); vec3 gr = crisp(vPlace, px, 4.5); vec2 g1 = gr.xx*1.5, g2 = gr.yz; float g0 = g; g = clamp(mix(.5, g, near) + g1.x*.80 + g2.x*.40, 0., 1.);
+  c = mix(uC2, c, smoothstep(.22, .68, a*.45 + b*.55)); c = mix(c, uC3, smoothstep(.55, .78, b*.6 + g*.4)*.45); c *= .42 + 1.12*g; c *= 1. - .6*smoothstep(.16, .30, g2.y); pH = (b*.0042 + g0*.0016*near)*s + (g1.x*.9 + g2.x*2.2)*px; pR = (g - .5)*.2;
+  if (uPat.w > .5) { float bed = rg(p*vec3(9., 74., 9.) + a*1.6), sm = smoothstep(.50, .56, fb(p*vec3(15., 24., 15.) + 7.)); bed = mix(.35, bed, 1. - smoothstep(.0035, .0100, fp)); c *= mix(.42, 1.28, smoothstep(.12, .6, bed)); c *= 1. - .55*sm; pH += bed*.0026; }
+  else if (vX > .001) { float w = vX*1150. + (a - .5)*17. + (b - .5)*9., on = (1. - smoothstep(1.2, 2.8, fwidth(w)))*mix(.35, 1., smoothstep(.40, .56, fb(p*6. + 11.)))*step(.0005, vX), r = .5 + .5*sin(w); r = mix(r, g, .2); if (vX > .9) { w = vX*1150. + (a - .5)*8. + (b - .5)*7.; on = 1. - smoothstep(1.2, 2.9, fwidth(w)); r = .5 + .5*sin(w); r = pow(r, .7); c *= mix(1., .22 + 1.35*r, on); pH += r*.0020*on; } c *= mix(1., .5 + .9*r*r, on); pH += r*.0018*on; }
+  { float m = smoothstep(.040, .0, vPlace.y + (a - .5)*.03)*smoothstep(-.55, -.25, vPlace.x + vPlace.z); c *= 1. - .35*m; pE += uGlowC.rgb*uGlowC.a*m*m*(.03 + .16*smoothstep(.45, .7, b)); }
+#elif KIND == 20
+  // speckled cut rock with heat in it: vColor = how hot, how bright, how warm
+  float slow = uTime*.45;
+  vec3 v = vPlace; float fp = length(fwidth(v)), near = 1. - smoothstep(.0030, .0090, fp), px = dot1(), sp2 = mix(.5, fb(v*vec3(200., 175., 200.)), 1. - smoothstep(.0020, .0065, fp)), a = fb(v*8.);
+  vec3 gr = crisp(v, px, 4.2); vec2 g1 = gr.xx*1.5, g2 = gr.yz; float t = smoothstep(.30, .76, .125 + sp2*.75 + g1.x*.62 + g2.x*.40); c = mix(uC2_, uC3_, vColor.b)*mix(.22, 2.1, t)*(.75 + .5*a)*vColor.g; pH = sp2*.0022 + (g1.x + g2.x*2.)*px; pR = (t - .5)*-.1;
+  float n = fb(v*vec3(26., 30., 26.) + vec3(slow*.05, -slow*.16, slow*.10)), n2 = clamp(fb(v*78. + vec3(slow*.12, -slow*.45, slow*.3)) + g1.x*.30 + g2.x*.35, 0., 1.), k = vColor.r + ((n - .5)*.95 + (n2 - .5)*.6)*smoothstep(.12, .5, vColor.r), hot = smoothstep(.40, .56, k), core = smoothstep(.62, 1.12, k + (n - .5)*1.2 + (n2 - .5)*.9);
+  c *= 1. - .75*hot; pE += vec3(.30, .022, .004)*smoothstep(.02, .45, vColor.r)*(.35 + .65*t) + mix(vec3(.75, .085, .008), mix(vec3(1.2, .26, .02), vec3(1.6, .66, .08), smoothstep(.5, 1., core)), core)*hot*(.03 + 1.5*smoothstep(.32, .72, n2));
+#elif KIND == 21
+  // melt: streaky skin, bright threads, yellow pools; vColor = pool, dull patch
+  float slow = uTime*.45;
+  vec3 v = vPlace, e = normalize(vec3(.80, .42, -.30)), dr = vec3(slow*.0130, -slow*.0035, slow*.0050); vec3 roll = (n4(v*5. + vec3(slow*.035, slow*.05, 0.)).rba - .5)*.075, q = v - dr + roll; float l = dot(q, e); vec3 y = q - e*l; float fp = length(fwidth(v)), near = 1. - smoothstep(.0030, .0090, fp), px = dot1(); vec3 gr = crisp(q, px, 5.); vec2 g1 = gr.xx*1.5, g2 = gr.yz;
+  float w = fb(q*11.), st = fb(e*l*17. + y*58. + w*1.6), big = fb((v - dr*.45)*vec3(7., 9., 7.) + 3. + slow*.03), f1 = fb(e*l*66. + y*125. + w*3.5), th = smoothstep(.10, .0, abs(f1 - .5))*near, lump = fb(q*46. + 9.);
+  float pool = vColor.r*(.80 + .28*sin(slow*.7 + w*22.)), fine = mix(.5, f1, near), k = clamp(.16 + (st - .5)*.7 + (big - .5)*.4 + (lump - .5)*.5 + (fine - .5)*1.35 + pool*.70 - vColor.g*.32 + (big - .5)*.35 + th*.26 + g1.x*.34 + g2.x*.42 - .30*smoothstep(.14, .30, g2.y), 0., 1.35);
+  vec3 hue = mix(vec3(.045, .006, .003), vec3(.42, .030, .004), smoothstep(.0, .30, k)); hue = mix(hue, vec3(1.05, .17, .012), smoothstep(.26, .58, k)); hue = mix(hue, vec3(1.7, .72, .06), smoothstep(.58, .86, k)); hue = mix(hue, vec3(2.3, 1.65, .42), smoothstep(.88, 1.25, k));
+  c = uC2_*.15; pE += hue*uGlowC.a; pH = (st*.003 + lump*.003 + (g1.x + g2.x*2.)*px)*(1. - smoothstep(.4, .8, k)); pR = .1;
 #elif KIND == 18
   // open sea in wind: short crests across the view; vColor = foam, green shallows, turquoise shallows
   vec2 w = vec2(dot(vPlace.xz, vec2(.65, .76)), dot(vPlace.xz, vec2(.76, -.65))); float t = uTime, a = fb(vec3(w*vec2(9., 14.) + vec2(t*.12, -t*.2), t*.12)), b = fb(vec3(w*vec2(38., 78.) + a*3.5 + vec2(-t*.3, t*.9), t*.35)), g = fb(vec3((w + w.yx*vec2(.3, -.2))*vec2(120., 190.) + vec2(t*.6, -t*1.6), t*.5)), h = b*.55 + g*.45;

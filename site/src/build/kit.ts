@@ -58,9 +58,10 @@ export type LandOf = {
   dent?: (side: number, s: number, y: number) => number; // hollows in the cut faces
   cut?: (side: number, s: number, y: number) => boolean; // holes right through
   chip?: (x: number, y: number, z: number) => [number, number]; // pieces broken off the edges: how far each point is pushed in
+  x?: (x: number, z: number) => number; // a number per spot, for patterns that need one
   top?: boolean; rough?: number; wallCol?: (x: number, y: number, z: number, deep: number) => RGB; rows?: number;
 };
-export type WaterOf = { y: number; skin: Skin; side: Skin; h: (x: number, z: number) => number; n?: number; tint?: (x: number, z: number, deep: number) => RGB; sideTint?: (deep: number) => RGB; where?: (x: number, z: number) => boolean };
+export type WaterOf = { y: number; skin: Skin; side: Skin; h: (x: number, z: number) => number; n?: number; tint?: (x: number, z: number, deep: number) => RGB; sideTint?: (deep: number) => RGB; sideAt?: (x: number, y: number, z: number) => RGB; where?: (x: number, z: number) => boolean };
 
 export class Kit extends Part {
   readonly movers: ((t: number) => void)[] = []; readonly tops: Record<string, P3> = {}; readonly extras: THREE.Object3D[] = []; sun: Sun = {}; exposure = 1; still = false; // still: nothing that moves throws a shadow worth redrawing
@@ -85,7 +86,7 @@ export class Kit extends Part {
     const Y = (i: number, j: number) => y[clamp(j, 0, m) * (n + 1) + clamp(i, 0, n)], dx = 1 / n, dz = D / m;
     if (o.top !== false) {
       for (let j = 0; j <= m; j++) { for (let i = 0; i <= n; i++) { const gx = (Y(i + 1, j) - Y(i - 1, j)) / (dx * ((i > 0 ? 1 : 0) + (i < n ? 1 : 0))), gz = -(Y(i, j + 1) - Y(i, j - 1)) / (dz * ((j > 0 ? 1 : 0) + (j < m ? 1 : 0))), l = Math.hypot(gx, 1, gz), x = i / n, z = (-j / m) * D; pos.push(x, Y(i, j), z); nor.push(-gx / l, 1 / l, -gz / l); if (o.col) col.push(...o.col(x, z, Y(i, j), 1 - 1 / l)); if (i && j) { const k = j * (n + 1) + i; Math.abs(Y(i, j) - Y(i - 1, j - 1)) < Math.abs(Y(i - 1, j) - Y(i, j - 1)) ? idx.push(k, k - 1, k - n - 2, k, k - n - 2, k - n - 1) : idx.push(k - n - 2, k - n - 1, k - 1, k - 1, k - n - 1, k); } } await this.rest(); }
-      const g = raw(pos, idx, nor); if (o.col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); this.add(o.skin, g);
+      const g = raw(pos, idx, nor); if (o.col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (o.x) { const f = o.x; g.setAttribute('aX', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, (_, i) => f(pos[i * 3], pos[i * 3 + 2])), 1)); } this.add(o.skin, g);
     }
     const R = o.rows ?? 44, rough = o.rough ?? 0.006;
     for (let side = 0; side < 4; side++) { // 0 left (x = 0), 1 right (z = 0), 2 far right (x = 1), 3 far left (z = -D)
@@ -108,7 +109,7 @@ export class Kit extends Part {
     if (idx.length) { const g = raw(pos, idx, pos.map((_, i) => (i % 3 === 1 ? 1 : 0))); g.setAttribute('aX', new THREE.Float32BufferAttribute(X, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); this.add(o.skin, g); }
     for (let side = 0; side < 4; side++) { const len = side % 2 ? 1 : D, N = 140, R = 10, p: number[] = [], t: number[] = [], xs: number[] = [], c: number[] = [];
       for (let i = 0; i <= N; i++) { const s = i / N, x = side === 0 ? 0 : side === 2 ? 1 : side === 1 ? s : 1 - s, z = side === 1 ? 0 : side === 3 ? -D : side === 0 ? -D + s * D : -s * D, d = ok(x, z) ? Math.max(0, Math.min(o.y + H, o.y - o.h(x, z))) : 0; void len;
-        for (let j = 0; j <= R; j++) { const f = (j / R) * d; p.push(x + (side === 0 ? -0.0006 : side === 2 ? 0.0006 : 0), o.y - f, z + (side === 1 ? 0.0006 : side === 3 ? -0.0006 : 0)); xs.push(0.1 + f); c.push(...(o.sideTint ? o.sideTint(f) : [1, 1, 1])); if (i && j) { const k = i * (R + 1) + j; if (p[k * 3 + 1] < o.y - 1e-5 || p[(k - R - 1) * 3 + 1] < o.y - 1e-5) t.push(k - R - 2, k - R - 1, k - 1, k - 1, k - R - 1, k); } } }
+        for (let j = 0; j <= R; j++) { const f = (j / R) * d; p.push(x + (side === 0 ? -0.0006 : side === 2 ? 0.0006 : 0), o.y - f, z + (side === 1 ? 0.0006 : side === 3 ? -0.0006 : 0)); xs.push(0.1 + f); c.push(...(o.sideAt ? o.sideAt(x, o.y - f, z) : o.sideTint ? o.sideTint(f) : [1, 1, 1])); if (i && j) { const k = i * (R + 1) + j; if (p[k * 3 + 1] < o.y - 1e-5 || p[(k - R - 1) * 3 + 1] < o.y - 1e-5) t.push(k - R - 2, k - R - 1, k - 1, k - 1, k - R - 1, k); } } }
       if (t.length) { const g = raw(p, t); g.setAttribute('aX', new THREE.Float32BufferAttribute(xs, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); this.add(o.side, g); } }
   }
 

@@ -6,21 +6,10 @@ import type { Skin } from './skin';
 
 const PI = Math.PI, WHITE: RGB = [1, 1, 1], IRON: Skin = { k: 'metal', c: '#7c8086', c2: '#5a3a28', flat: 0.7 };
 const at2 = (p: number, q: number): [number, number] => { const a = spot(p, q); return [a[0], a[2]]; };
-/** A crest line: height falls away on both sides of it. */
-const crest = (pts: P3[]) => { const f = trail(pts.map(([x, , z]) => [x, z]), 50); return (x: number, z: number): [number, number] => { const [d, t] = f(x, z), n = pts.length - 1, i = Math.min(n - 1, Math.floor(t * n)); return [d, mix(pts[i][1], pts[i + 1][1], t * n - i)]; }; };
 /** A ribbon of melt or slime running down a cut face. */
 export const dribble = (k: Kit, s: Skin, side: 0 | 1 | 2 | 3, at: number, wide: number, from: number, to: number, seed: number) => k.add(s, cloth((u, t) => { const c = at + (fbm(seed, t * 4, 1, 3) - 0.5) * 0.12, q = c + (u - 0.5) * wide * (0.3 + fbm(seed + 5, t * 9, 2, 3)) * Math.sin(Math.min(1, t * 4 + 0.25) * 1.57) * (1 - t * 0.5), y = from + (to - from) * t, o = 0.0045 * Math.sin(u * PI) - 0.0022; return side === 0 ? [-o, y, -D + q] : side === 1 ? [q, y, o] : side === 2 ? [1 + o, y, -q] : [1 - q, y, -D - o]; }, 8, 40));
 
-/* ============================== Mount Everest ============================== */
-export async function everest(k: Kit) {
-  k.sun = { ...k.sun, dir: [0.72, 0.62, 0.3], colour: '#fff4e6', power: 3.9, fill: 0.9, up: '#2c5488', side: '#8fb0cc' };
-  const lines = [crest([[0.02, 0.05, -0.99], [0.25, 0.11, -0.96], [0.45, 0.19, -0.84], [0.62, 0.23, -0.72], [0.70, 0.305, -0.6], [0.6, 0.2, -0.46], [0.5, 0.1, -0.33], [0.42, 0.04, -0.24]]), crest([[0.70, 0.305, -0.6], [0.8, 0.235, -0.6], [0.9, 0.285, -0.56], [0.95, 0.2, -0.42], [0.96, 0.12, -0.25], [0.93, 0.05, -0.08]]), crest([[0.9, 0.28, -0.56], [0.96, 0.21, -0.75], [0.97, 0.13, -0.98]]), crest([[0.7, 0.3, -0.6], [0.72, 0.2, -0.8], [0.7, 0.1, -1.02]]), crest([[0.12, 0.075, -0.78], [0.2, 0.12, -0.62], [0.24, 0.07, -0.44], [0.2, 0.02, -0.32]]), crest([[0.3, 0.02, -0.02], [0.42, 0.075, -0.12], [0.6, 0.07, -0.1], [0.72, 0.02, -0.03]]), crest([[0.02, 0.03, -0.62], [0.08, 0.06, -0.75], [0.12, 0.075, -0.78]])];
-  const h = (x: number, z: number) => { const wx = x + (fbm(x * 7, 1, z * 7, 3) - 0.5) * 0.07, wz = z + (fbm(x * 7, 9, z * 7, 3) - 0.5) * 0.07, e = 1 - ridge(x * 6, 3, z * 6, 4); let y = 0; for (const l of lines) { const [d0, t] = l(wx, wz), d = Math.min(0.3, d0); y = Math.max(y, t * 1.22 * (1 - 0.1 * (1 - e)) - d * (0.95 + 0.7 * e) + d * d * 1.3); } return Math.max(y, 0.004) + (e - 0.6) * 0.035 * step(0.02, 0.2, y) + (fbm(x * 9, 2, z * 9, 4) - 0.5) * 0.022; };
-  await k.land({ h, n: 300, skin: { k: 'snow', c: '#f0f5fa', c2: '#5f86ae', c3: '#1c2c42', bump: 1.3, size: 0.8, rough: 0.75 }, wall: { k: 'wall', c: '#3a4c62', c2: '#101a28', c3: '#6a8098', layers: [[0, '#8aa6c0'], [0.01, '#46586e'], [0.16, '#33455c'], [0.3, '#223248']], flat: 0.9, bump: 1.8 }, rough: 0.014 });
-  const rock: Skin = { k: 'rock', c: '#4a525e', c2: '#1a2028', c3: '#7a8490' }; k.many(rock, pebble(3, 0.8), k.strew(5, 1500, (x, z) => { const s = Math.hypot(h(x + 0.006, z) - h(x - 0.006, z), h(x, z + 0.006) - h(x, z - 0.006)) / 0.012; return s > 1.05 ? 0.3 : 0; }, [0.0015, 0.005], { lift: -0.1, tip: 1.5 })); k.tops.peak = [0.7, 0.36, -0.6];
-  // a small aircraft circling the summit
-  const steel: Skin = { k: 'metal', c: '#56606c', c2: '#2c3038', flat: 0.2 }, p = k.part([0, 0, 0]); p.group.scale.setScalar(0.03); p.add(steel, new THREE.CapsuleGeometry(0.14, 1.5, 6, 14).rotateZ(PI / 2)); p.add(steel, plate([[0.35, 0], [0.12, 1.15], [-0.1, 1.2], [-0.12, 0], [-0.1, -1.2], [0.12, -1.15]], 0.05, 0.01).rotateX(PI / 2)); p.add(steel, plate([[-0.7, 0], [-0.86, 0.42], [-0.98, 0.42], [-0.95, 0], [-0.98, -0.42], [-0.86, -0.42]], 0.035).rotateX(PI / 2)); p.add(steel, plate([[-0.65, 0], [-0.9, 0.4], [-1, 0.4], [-0.95, 0]], 0.03)); p.add({ k: 'plain', c: '#0c1420', rough: 0.05 }, orb(0.13, 12), { at: [0.3, 0.1, 0], size: [1.7, 0.9, 0.8] }); const prop = p.part([0.92, 0, 0]); prop.add(steel, box(0.02, 0.75, 0.05)); prop.add(steel, box(0.02, 0.05, 0.75)); k.move((t) => { const a = -t * 0.22 + 2.6; p.group.position.set(0.5 + Math.cos(a) * 0.55, 0.36 + Math.sin(t * 0.3) * 0.015, -0.53 + Math.sin(a) * 0.55); p.group.rotation.set(0.35, a + PI / 2 + PI, 0, 'YXZ'); p.group.rotation.set(-0.35, -a + PI / 2, 0, 'YXZ'); prop.group.rotation.x = t * 30; });
-}
+export { everest } from './a-everest';
 
 /* ============================== Canyons ============================== */
 export async function canyons(k: Kit) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type P3, D, bar, box, dice, high, inPicture, raw } from './shape';
+import { type P3, D, at, bar, box, dice, farness, fbm, high, inPicture, onPlane, raw, unit, weld } from './shape';
 import type { Kit, Part, Put, RGB } from './kit';
 import type { Skin } from './skin';
 
@@ -11,7 +11,7 @@ const NAME: Record<number, string> = { 1: 'float', 2: 'vec2', 3: 'vec3', 4: 'vec
 
 /** Adds a pattern of our own to a surface: `more` gets the colour so far and may change pR (roughness), pE (light given off), pH (relief), pM and pA. */
 export function extend(k: Kit, skin: Skin, key: string, more: string, values: Record<string, Value> = {}): Skin {
-  const m = k.skin(skin), before = m.onBeforeCompile, uniforms: Record<string, { value: unknown }> = {}; let decl = '';
+  const m = k.skin(skin), layer = (m.userData.layer = (m.userData.layer ?? 0) + 1), fn = layer > 1 ? `more${layer}` : 'more', before = m.onBeforeCompile, uniforms: Record<string, { value: unknown }> = {}; let decl = '';
   for (const [n, v] of Object.entries(values)) {
     if (typeof v === 'string') { const c = new THREE.Color(v); uniforms[n] = { value: new THREE.Vector3(c.r, c.g, c.b) }; decl += `uniform vec3 ${n};\n`; }
     else if (typeof v === 'number') { uniforms[n] = { value: v }; decl += `uniform float ${n};\n`; }
@@ -19,7 +19,7 @@ export function extend(k: Kit, skin: Skin, key: string, more: string, values: Re
     else { const a = v as number[]; uniforms[n] = { value: a.length === 2 ? new THREE.Vector2(...a) : a.length === 3 ? new THREE.Vector3(...a) : new THREE.Vector4(...a) }; decl += `uniform ${NAME[a.length]} ${n};\n`; }
   }
   m.onBeforeCompile = (p, r) => { before.call(m, p, r); Object.assign(p.uniforms, uniforms);
-    p.fragmentShader = p.fragmentShader.replace('vec3 pattern(vec3 c){', () => decl + EVEN + `vec3 more(vec3 c){ vec3 p = vPlace;\n${more}\n return max(c, 0.); }\nvec3 pattern(vec3 c){`).replace('diffuseColor.rgb = pattern(diffuseColor.rgb);', 'diffuseColor.rgb = more(pattern(diffuseColor.rgb));'); };
+    p.fragmentShader = p.fragmentShader.replace('vec3 pattern(vec3 c){', () => decl + (layer > 1 ? 'vec3 pattern(vec3 c);\n' : EVEN) + `vec3 ${fn}(vec3 c){ vec3 p = vPlace;\n${more}\n return max(c, 0.); }\nvec3 pattern(vec3 c){`).replace(/diffuseColor\.rgb = (.*pattern\(diffuseColor\.rgb\)\)*);/, (_: string, q: string) => `diffuseColor.rgb = ${fn}(${q});`); };
   const old = m.customProgramCacheKey(); m.customProgramCacheKey = () => `b-${key}|${old}`; return skin;
 }
 // Lines and bars averaged over the width of a pixel: sharp from near, an even tone from far, so nothing flickers.
@@ -59,6 +59,61 @@ export function cutFace(k: Kit, o: Cut): Skin {
   { uL: col, uW: [o.soft ?? 0.02, o.wave ?? 0.03, o.fine ?? 2.2, o.slant ?? 0], uS: [o.bed ?? 0.6, o.mottle ?? 0.5, o.grain ?? 0.5, o.size ?? 1], uP: [o.pits ?? 0.4, o.relief ?? 1], uFleck: rgba(o.fleck), uStain: rgba(o.stain), uBand: [0, o.band?.[1] ?? 0, o.band?.[2] ?? 0.02, o.band?.[3] ?? 0], uBandC: o.band?.[0] ?? '#000000' });
 }
 const rgba = (c?: [string, number]): [number, number, number, number] => { const q = new THREE.Color(c?.[0] ?? '#000'); return [q.r, q.g, q.b, c?.[1] ?? 0]; };
+
+/** Torn streaks of light in the cut faces. Each is given by two painted points and a width in painted units; faces: 0 left, 1 right, 2 far right, 3 far left. */
+export type Seam = [face: number, u1: number, v1: number, u2: number, v2: number, wide: number];
+export const seamAt = (face: 0 | 1, u: number, v: number): [number, number] => { const q = onPlane(u, v, face ? 2 : 0, 0); return face ? [q[0], q[1]] : [q[2] + D, q[1]]; };
+export function seams(k: Kit, wall: Skin, colour: string, all: [face: number, s1: number, y1: number, s2: number, y2: number, wide: number][], o: { power?: number; halo?: number; tear?: number; core?: string } = {}): Skin {
+  const A = all.map(([, a, b, c, d]) => new THREE.Vector4(a, b, c, d)), B = all.map(([f, , , , , w]) => new THREE.Vector4(f, w, 0, 0)), n = all.length;
+  return extend(k, wall, `seams${n}`, /* glsl */ `
+  vec4 fd = vec4(abs(p.x), abs(p.z), abs(1. - p.x), abs(p.z + 1.062687)); float fc = fd.x < min(fd.y, min(fd.z, fd.w)) ? 0. : fd.y < min(fd.z, fd.w) ? 1. : fd.z < fd.w ? 2. : 3.; vec2 q = vec2(fc < .5 ? p.z + 1.062687 : fc < 1.5 ? p.x : fc < 2.5 ? -p.z : 1. - p.x, p.y);
+  float best = 1., halo = 0.; for (int i = 0; i < ${n}; i++) { if (abs(uSb[i].x - fc) > .5) continue; vec2 a = uSa[i].xy, b = uSa[i].zw - a; float L = length(b); vec2 e = b/L, r = q - a; float t = dot(r, e), y = dot(r, vec2(-e.y, e.x)), w = uSb[i].y; if (abs(y) > .08 || t < -.08 || t > L + .08) continue;
+    y += (fb(vec3(t*9., float(i)*3.1, 1.)) - .5)*w*2.6; float f = clamp(t/L, 0., 1.), tear = fb(vec3(t*34., y*230. + float(i)*7., 2.)) - .5, half_ = w*(pow(max(0., 1. - pow(abs(2.*f - 1.), 1.6)), .8)) + tear*w*2.*uSo.z; float d = max(abs(y) - half_, max(-t, t - L)); best = min(best, d); halo = max(halo, exp(-max(d, 0.)/(.010 + w*1.3))); }
+  float sw = length(fwidth(p))*.6, on = smoothstep(sw, -sw, best); vec3 lit = mix(uSc, uSk, smoothstep(0., -.004, best)*(.4 + .6*fb(p*60.))); c = mix(c*(1. + halo*1.2), vec3(.02), on); pE = pE*(1. - on) + lit*uSo.x*on + uSc*halo*uSo.y*(1. - on)*(.35 + .9*fb(p*70.)); pH *= 1. - on;`,
+  { uSa: A, uSb: B, uSo: [o.power ?? 1, o.halo ?? 0.25, o.tear ?? 1], uSc: colour, uSk: o.core ?? colour });
+}
+/* ---------- stones ---------- */
+export type Stone = { c: string; c2: string; c3: string; size?: number; grain?: number; pits?: number; bed?: number; relief?: number; moss?: [colour: string, amount: number]; from?: [colour: string, power: number, height: number, y: number]; snow?: number };
+/** Real stone from near and far: blotches, grit, pits, cracks, faint beds; moss lies on what faces up; `from` is light rising from below. */
+export function stoneSkin(k: Kit, o: Stone): Skin {
+  return extend(k, { k: 'plain', c: '#ffffff', rough: 0.9 }, 'stone', /* glsl */ `
+  float z = uT.x; vec3 q = p*z; float a = fb(q*9.), b = fb(q*31. + a*2.), g = fb(q*95. + 3.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h = n1(q*330.), r = rg(q*vec3(7., 30., 7.) + a*3.);
+  float v = (a - .5)*1.7 + (b - .5)*1.5 + ((g - .5)*2.3 + (h - .5)*1.0*vis)*uT.y + (r - .4)*.8*uT.w; c = vColor.rgb*mix(uC_, uCc, smoothstep(.50, .72, fb(q*5. + 31.)*.7 + b*.3)); c = mix(uCb*vColor.rgb, c, smoothstep(-1.0, .2, v))*exp2(max(v, -.5)*.9);
+  float hole = smoothstep(.30, .16, n1(q*150. + (a - .5)*5.))*smoothstep(.42, .62, fb(q*13. + 8.))*uT.z; c *= 1. - .75*hole; float ck = smoothstep(.012, .002, abs(fb(q*vec3(7., 12., 7.) + (b - .5)*1.6 + 50.) - .5))*smoothstep(.50, .62, fb(q*9. + 77.)); c *= 1. - .5*ck;
+  vec3 N = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float up = abs(N.y); float m = smoothstep(.35, .75, up + (b - .5)*1.1 + (g - .5)*.4)*uMo.w*smoothstep(.36, .6, fb(q*6. + 90.) + uMo.w*.18); c = mix(c, uMo.rgb*(.55 + .5*g + .5*h*vis), m);
+  pH = ((b*.006 + a*.006 + r*.004*uT.w)/z + g*.0022*uT.y*vis - hole*.004 - ck*.003)*uRe; pR = 0.; pE = vec3(0.); if (uUp.w > 0.) pE = uUp.rgb*exp(-max(p.y - uUy, 0.)/uUp.w)*(.25 + .5*b)*(.4 + .6*(1. - up));`,
+  { uC_: o.c, uCb: o.c2, uCc: o.c3, uT: [o.size ?? 1, o.grain ?? 1, o.pits ?? 0.5, o.bed ?? 0.3], uRe: o.relief ?? 1, uMo: rgba(o.moss), uUp: ((c) => [c.r * (o.from?.[1] ?? 0), c.g * (o.from?.[1] ?? 0), c.b * (o.from?.[1] ?? 0), o.from?.[2] ?? 0] as [number, number, number, number])(new THREE.Color(o.from?.[0] ?? '#000')), uUy: o.from?.[3] ?? 0 });
+}
+/** A broken block of stone with flat faces and worn edges, one unit across: six sides plus a few split-off corners. */
+export function chunk(seed: number, o: { detail?: number; corners?: number; wear?: number; rough?: number; square?: number } = {}) {
+  const r = dice(seed), pl: number[][] = [], lean = 0.55 * (1 - (o.square ?? 0.4)), add = (x: number, y: number, z: number, d: number) => { const l = Math.hypot(x, y, z); pl.push([x / l, y / l, z / l, d]); }; for (const s of [-1, 1]) { add(s, (r() - 0.5) * lean, (r() - 0.5) * lean, 0.42 + r() * 0.08); add((r() - 0.5) * lean, s, (r() - 0.5) * lean, 0.4 + r() * 0.1); add((r() - 0.5) * lean, (r() - 0.5) * lean, s, 0.42 + r() * 0.08); } for (let i = 0; i < (o.corners ?? 5); i++) add(r() < 0.5 ? -1 : 1, (r() - 0.4) * 1.6, r() < 0.5 ? -1 : 1, 0.44 + r() * 0.16);
+  const g = new THREE.IcosahedronGeometry(1, o.detail ?? 13), p = g.attributes.position, K = 26 / (o.wear ?? 1), w = o.rough ?? 0.05; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let t = 0; for (const [a, b, c, d] of pl) { const q = a * x + b * y + c * z; if (q > 0.05) t += Math.exp(-K * (d / q)); } let R = -Math.log(t) / K; R += (fbm(x * 2.2 + seed, y * 2.2, z * 2.2, 3) - 0.5) * w * 2 + (fbm(x * 7 + seed, y * 7, z * 7, 2) - 0.5) * w * 0.8; p.setXYZ(i, x * R, y * R, z * R); } g.computeVertexNormals(); return weld(g);
+}
+/** Loose ground: sand, dust and gravel at every scale; the land's own colours come in through vColor. */
+export function soil(k: Kit, o: { c?: string; dark?: string; pale?: string; grain?: number; pebbles?: number; blotch?: number; ripple?: number; size?: number; rough?: number } = {}): Skin {
+  return extend(k, { k: 'plain', c: '#ffffff', rough: o.rough ?? 0.95 }, 'soil', /* glsl */ `
+  vec3 q = p*uT.w; float a = fb(q*7.), b = fb(q*27. + a*2.), g = fb(q*105.), px = length(fwidth(p)), vis = 1. - smoothstep(.0010, .0045, px), h1a = n1(q*280.), h2a = n1(q*560. + 3.); float v = (a - .5)*1.3*uT.z + (b - .5)*1.5*uT.z + ((g - .5)*1.6 + (h1a - .5)*.8*vis + (h2a - .5)*.6*vis)*uT.x; c = uC_*vColor.rgb*exp2(v*.8);
+  float st = smoothstep(.70, .82, n1(q*170.)*.75 + b*.25)*uT.y, sp = smoothstep(.72, .84, n1(q*230. + 40.)*.8 + (1. - a)*.2)*uT.y; c = mix(c, uCc*vColor.rgb*(.7 + .6*h2a), sp*.7); c = mix(c, uCb*vColor.rgb*(.6 + .8*h2a), st*.75);
+  float rp = 0.; if (uRi > 0.) { float w = p.x*62. + p.z*34. + (fb(p*4.) - .5)*26. + (a - .5)*5.; rp = (.5 + .5*sin(w))*uRi; c *= .86 + .22*rp; } pH = (b*.006 + a*.006)/uT.w*uT.z + (g*.0022*uT.x + st*.0016 + sp*.0012)*vis + rp*.0035; pR = 0.;`,
+  { uC_: o.c ?? '#ffffff', uCb: o.dark ?? '#3a2c20', uCc: o.pale ?? '#d8c8a8', uT: [o.grain ?? 1, o.pebbles ?? 0.6, o.blotch ?? 1, o.size ?? 1], uRi: o.ripple ?? 0 });
+}
+/** A wall (or floor) t thick, built of small pieces wherever solid(x, y) says so; its lines include every edge listed, so openings stay crisp while broken edges crumble. Outer face +z, foot at y = 0, x from -len/2. */
+export function masonry(len: number, h: number, t: number, xs: number[], ys: number[], solid: (x: number, y: number) => boolean, cell = 0.0034) {
+  const lines = (a: number, b: number, e: number[]) => { const q = [a, ...e.filter((v) => v > a + 5e-4 && v < b - 5e-4), b].sort((m, n) => m - n), o: number[] = [a]; for (let i = 1; i < q.length; i++) { const d = q[i] - q[i - 1]; if (d < 4e-4) continue; const n = Math.max(1, Math.round(d / cell)); for (let j = 1; j <= n; j++) o.push(q[i - 1] + (d * j) / n); } return o; };
+  const X = lines(-len / 2, len / 2, xs), Y = lines(0, h, ys), W = X.length - 1, V = Y.length - 1, on = new Uint8Array(W * V), p: number[] = [], n: number[] = [], id: number[] = []; for (let j = 0; j < V; j++) for (let i = 0; i < W; i++) on[j * W + i] = solid((X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2) ? 1 : 0;
+  const S = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < V && on[j * W + i] === 1, quad = (a: P3, b: P3, c: P3, d: P3, N: P3) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) n.push(...N); id.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  // long runs share one face
+  for (let j = 0; j < V; j++) for (let i = 0; i < W; ) { if (!S(i, j)) { i++; continue; } let e = i; while (S(e, j)) e++; const x0 = X[i], x1 = X[e], y0 = Y[j], y1 = Y[j + 1]; quad([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [0, 0, 1]); quad([x1, y0, -t], [x0, y0, -t], [x0, y1, -t], [x1, y1, -t], [0, 0, -1]); quad([x0, y0, -t], [x0, y0, 0], [x0, y1, 0], [x0, y1, -t], [-1, 0, 0]); quad([x1, y0, 0], [x1, y0, -t], [x1, y1, -t], [x1, y1, 0], [1, 0, 0]); i = e; }
+  for (let i = 0; i < W; i++) for (let j = 0; j <= V; j++) { const a = S(i, j - 1), b = S(i, j); if (a === b) continue; const x0 = X[i], x1 = X[i + 1], y = Y[j]; if (a) quad([x0, y, 0], [x1, y, 0], [x1, y, -t], [x0, y, -t], [0, 1, 0]); else quad([x0, y, -t], [x1, y, -t], [x1, y, 0], [x0, y, 0], [0, -1, 0]); }
+  return raw(p, id, n);
+}
+/** Turn that lays a thing's length across the picture. */
+export const FACE = -Math.atan2(0.7596, 0.6504);
+/** Where and how large a stone must be to fill a painted outline (middle u, v; width and height in painted units). Depth as a share of its width; base is the height it stands on. */
+export function inOutline(u: number, v: number, w: number, h: number, o: { deep?: number; base?: number; turn?: number; tip?: number; roll?: number } = {}): Put {
+  const base = o.base ?? 0; let y = base + 0.02, p = at(u, v, y), sz: P3 = [0, 0, 0]; for (let i = 0; i < 6; i++) { p = at(u, v, y); const m = unit(farness(p)), W = w * m, dp = W * (o.deep ?? 0.8), vh = h * m, hh = Math.max((vh - dp * 0.42) / 0.9, vh * 0.42); sz = [W, hh, Math.min(dp, (vh / 0.42) * 0.9)]; y = base + hh * 0.42; }
+  return { at: p, rot: [o.tip ?? 0, FACE + (o.turn ?? 0), o.roll ?? 0], size: [sz[0] * 1.04, sz[1] * 1.1, sz[2] * 1.04] };
+}
 
 /* ---------- building fronts ---------- */
 export type Front = {

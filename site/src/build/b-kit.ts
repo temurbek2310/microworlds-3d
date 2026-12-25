@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type P3, D, box, dice, high, inPicture, raw } from './shape';
+import { type P3, D, bar, box, dice, high, inPicture, raw } from './shape';
 import type { Kit, Part, Put, RGB } from './kit';
 import type { Skin } from './skin';
 
@@ -38,6 +38,7 @@ export type Cut = {
   bed?: number; slant?: number; fine?: number; // strength of the bedding, its slope, how flat the beds are
   mottle?: number; grain?: number; fleck?: [colour: string, amount: number]; pits?: number; // blotches, grit, pale minerals, dark hollows
   relief?: number; size?: number; stain?: [colour: string, amount: number];
+  band?: [colour: string, y: number, wide: number, glow: number]; // one bright seam running round the block
 };
 /** Broken ground seen from the side: beds, blotches, grit, pale flecks and dark hollows at every scale. */
 export function cutFace(k: Kit, o: Cut): Skin {
@@ -53,8 +54,9 @@ export function cutFace(k: Kit, o: Cut): Skin {
   float fl = smoothstep(.60, .70, g1*.55 + g2*.45*mix(.5, 1., vis) + (m2 - .5)*.5); c = mix(c, uFleck.rgb*vColor.rgb*(.55 + .9*g3), fl*uFleck.w);
   float hole = smoothstep(.40, .30, m2*.6 + b3*.4)*uP.x; c *= 1. - .82*hole;
   float ck = smoothstep(.014, .001, abs(fb(q*vec3(6., 4., 6.) + (a13 - .5)*1.7 + 21.) - .5))*smoothstep(.40, .55, fb(p*10. + 70.)); c *= 1. - .7*ck*min(1., uP.x*2.);
-  pH = ((b2*.007 + b1*.005 + b3*.006)*uS.x + (m2*.010 + m1*.006)*uS.y + (g1*.0035*uS.z + g2*.0009)*vis - hole*.006 - ck*.004)*uP.y; pR = .05; pE = vec3(0.);`,
-  { uL: col, uW: [o.soft ?? 0.02, o.wave ?? 0.03, o.fine ?? 2.2, o.slant ?? 0], uS: [o.bed ?? 0.6, o.mottle ?? 0.5, o.grain ?? 0.5, o.size ?? 1], uP: [o.pits ?? 0.4, o.relief ?? 1], uFleck: rgba(o.fleck), uStain: rgba(o.stain) });
+  pH = ((b2*.007 + b1*.005 + b3*.006)*uS.x + (m2*.010 + m1*.006)*uS.y + (g1*.0035*uS.z + g2*.0009)*vis - hole*.006 - ck*.004)*uP.y; pR = .05; pE = vec3(0.);
+  if (uBand.w > 0.) { float side = mix(.16, 1., smoothstep(-.012, -.004, p.z)), y = p.y - uBand.y + .045*sin(p.x*5.2 + .8 + p.z*3.) + (a5 - .5)*.07 + (a13 - .5)*.02, st = fb(vec3(p.x*9., p.y*70., p.z*9.) + a13), k1 = exp(-pow(abs(y)/uBand.z, 1.4))*(.35 + 1.1*st); c = mix(c, uBandC*(.35 + g1), min(1., k1*.8*side)); pE += uBandC*k1*uBand.w*side*.35 + vec3(.75, .8, 1.)*smoothstep(.0035, .0, abs(y + (b3 - .5)*.016))*uBand.w*side*.8*vis; }`,
+  { uL: col, uW: [o.soft ?? 0.02, o.wave ?? 0.03, o.fine ?? 2.2, o.slant ?? 0], uS: [o.bed ?? 0.6, o.mottle ?? 0.5, o.grain ?? 0.5, o.size ?? 1], uP: [o.pits ?? 0.4, o.relief ?? 1], uFleck: rgba(o.fleck), uStain: rgba(o.stain), uBand: [0, o.band?.[1] ?? 0, o.band?.[2] ?? 0.02, o.band?.[3] ?? 0], uBandC: o.band?.[0] ?? '#000000' });
 }
 const rgba = (c?: [string, number]): [number, number, number, number] => { const q = new THREE.Color(c?.[0] ?? '#000'); return [q.r, q.g, q.b, c?.[1] ?? 0]; };
 
@@ -67,6 +69,7 @@ export type Front = {
   ledge?: [at: number, height: number, second: number]; // frame-coloured lines along each floor
   post?: number; // frame-coloured upright between the cells
   mirror?: number; vary?: number; blind?: [colour: string, share: number]; rough?: number; grime?: number; env?: number;
+  mist?: [colour: string, power: number, height: number]; // light from the street, rising up the wall
 };
 /** A wall of windows. The shape must come from walls(), which counts windows across and floors up. */
 export function front(k: Kit, o: Front): Skin {
@@ -82,8 +85,8 @@ export function front(k: Kit, o: Front): Skin {
   float sky = clamp((n2 - .5)*2.4*uM.y + .5 + (r1 - .5)*uM.y*1.5 + (fb(vec3(q*vec2(.35, .8), sd)) - .5)*uM.y, 0., 1.)*uM.x; vec3 gl = mix(uC2, uC3, sky)*(.8 + .4*r2);
   float bl = step(1. - uBl.w, r2)*step(1. - (.25 + .75*fract(r2*37.)), s.y); gl = mix(gl, uBl.rgb*(.6 + .5*r1), mix(bl, uBl.w*.6, far)*step(.001, uBl.w)); gl *= mix(1. - .55*smoothstep(.72, 1., s.y)*(1. - b), .88, far);
   float open_ = w*(1. - b)*(1. - max(ledge, post)); vec3 br = uFr*vColor.rgb*(.75 + .25*n); c = mix(wall, br, w*b); c = mix(c, gl, open_);
-  float on = mix(step(1. - uLi.w, h1(id*2.3 + sd*11.)), uLi.w, far); pE += open_*on*uLi.rgb*(.6 + .7*r1)*(.75 + .25*smoothstep(0., .6, s.y)); c = mix(c, vec3(0.), open_*on*.6); pR = -open_*uR.z; pH = n*.0007; pM = 0.;`,
-  { uO: o.open, uB: o.bars ?? [1, 1, 0, 0], uR: [o.rim ?? 0.04, 1, o.rough ?? 0.55, o.grime ?? 0.25], uE: [o.ledge?.[0] ?? 0, o.ledge?.[1] ?? 0, o.ledge?.[2] ?? 0, o.post ?? 0], uM: [o.mirror ?? 0.6, o.vary ?? 0.8], uFr: o.frame ?? o.wall, uBl: rgba(o.blind), uLi: [L.r * (o.lit?.[2] ?? 1), L.g * (o.lit?.[2] ?? 1), L.b * (o.lit?.[2] ?? 1), o.lit?.[1] ?? 0] });
+  float on = mix(step(1. - uLi.w, h1(id*2.3 + sd*11.)), uLi.w, far); pE += open_*on*uLi.rgb*(.6 + .7*r1)*(.75 + .25*smoothstep(0., .6, s.y)); c = mix(c, vec3(0.), open_*on*.6); pR = -open_*uR.z; pH = n*.0007; pM = 0.; if (uMi.w > 0.) pE += uMi.rgb*exp(-max(p.y, 0.)/uMi.w)*(.7 + .6*n2)*(.55 + .45*open_);`,
+  { uMi: ((c) => [c.r * (o.mist?.[1] ?? 0), c.g * (o.mist?.[1] ?? 0), c.b * (o.mist?.[1] ?? 0), o.mist?.[2] ?? 0] as [number, number, number, number])(new THREE.Color(o.mist?.[0] ?? '#000')), uO: o.open, uB: o.bars ?? [1, 1, 0, 0], uR: [o.rim ?? 0.04, 1, o.rough ?? 0.55, o.grime ?? 0.25], uE: [o.ledge?.[0] ?? 0, o.ledge?.[1] ?? 0, o.ledge?.[2] ?? 0, o.post ?? 0], uM: [o.mirror ?? 0.6, o.vary ?? 0.8], uFr: o.frame ?? o.wall, uBl: rgba(o.blind), uLi: [L.r * (o.lit?.[2] ?? 1), L.g * (o.lit?.[2] ?? 1), L.b * (o.lit?.[2] ?? 1), o.lit?.[1] ?? 0] });
 }
 /** Upright faces around a footprint standing on y = 0. Sides: 0 near right (+z), 1 left (-x), 2 far (-z), 3 far right (+x). */
 export function walls(w: number, h: number, d: number, cell: [number, number], seed = 1, which: number[] = [0, 1, 2, 3], tint: RGB[] = []) {
@@ -92,6 +95,28 @@ export function walls(w: number, h: number, d: number, cell: [number, number], s
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const e = (a - 0.5) * len; p.push(...(s === 0 ? [e, b * h, d / 2] : s === 1 ? [-w / 2, b * h, e] : s === 2 ? [-e, b * h, -d / 2] : [w / 2, b * h, -e])); nor.push(...(s === 0 ? [0, 0, 1] : s === 1 ? [-1, 0, 0] : s === 2 ? [0, 0, -1] : [1, 0, 0])); loc.push(a * n, b * up, seed * 4 + s); col.push(...c); } t.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   const g = raw(p, t, nor); g.setAttribute('aLoc', new THREE.Float32BufferAttribute(loc, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
 }
+
+/** The same for a round tower: n windows round, `up` floors, from angle a0 to a1. */
+export function drum(r: number, h: number, n: number, up: number, seed = 1, a0 = 0, a1 = PI * 2, r2 = r) {
+  const N = 64, p: number[] = [], loc: number[] = [], nor: number[] = [], t: number[] = []; for (let i = 0; i <= N; i++) for (const b of [0, 1]) { const a = a0 + (i / N) * (a1 - a0), q = b ? r2 : r; p.push(Math.sin(a) * q, b * h, Math.cos(a) * q); nor.push(Math.sin(a), 0, Math.cos(a)); loc.push((i / N) * n, b * up, seed * 4); if (i && b) { const k = i * 2; t.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } }
+  const g = raw(p, t, nor); g.setAttribute('aLoc', new THREE.Float32BufferAttribute(loc, 3)); return g;
+}
+
+/** A bank of calm haze between the block and the far land: softens far lights that would otherwise twinkle while turning. Colours are finished screen colours. */
+export function farHaze(k: Kit, low: string, high_: string, thick: number, thin: number, top = 0.26) {
+  const c = (h: string) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { uA: { value: c(low) }, uB: { value: c(high_) }, uS: { value: new THREE.Vector3(thick, thin, top) } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 q = projectionMatrix*viewMatrix*vec4(cameraPosition + position*20., 1.); gl_Position = vec4(q.xy, q.w*.99999, q.w); }',
+    fragmentShader: 'varying vec3 vD; uniform vec3 uA; uniform vec3 uB; uniform vec3 uS; void main(){ float h = asin(clamp(normalize(vD).y, -1., 1.)) + atan((cameraPosition.y + .3828)/6.2), t = clamp(h/uS.z, 0., 1.), n = fract(52.98*fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) - .5; float a = mix(uS.x, uS.y, smoothstep(0., .75, t))*smoothstep(1.6, .85, h/uS.z)*smoothstep(-.10, 0., h); gl_FragColor = vec4(mix(uA, uB, smoothstep(0., 1., t)) + n/255., a); }' });
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); o.frustumCulled = false; o.renderOrder = -20; k.group.add(o);
+}
+/** Trees that share a few drawn shapes: crowns made of leafy clumps, all drawn together. */
+export class Grove { readonly heaps: Heap[]; constructor(leaf: Skin, readonly bark: Skin, readonly tones: RGB[], shapes: THREE.BufferGeometry[]) { this.heaps = shapes.map((g) => new Heap(leaf, g)); }
+  tree(k: Kit, at: P3, r: number | P3, h: number, n: number, seed: number, o: { size?: number; thick?: number; tones?: RGB[]; branches?: number } = {}) { const d = dice(seed), s = typeof r === 'number' ? [r, r * 0.9, r] : r, m = Math.min(...s), w = (o.thick ?? 0.1) * m, tones = o.tones ?? this.tones, c: P3 = [at[0], at[1] + h, at[2]];
+    k.add(this.bark, bar([at[0], at[1] - 0.003, at[2]], [c[0], c[1], c[2]], w, w * 0.6, 8)); for (let i = 0; i < (o.branches ?? 3); i++) { const a = i * 2.2 + seed, f = 0.45 + 0.12 * i; k.add(this.bark, bar([at[0], at[1] + h * f, at[2]], [c[0] + Math.cos(a) * s[0] * 0.55, c[1] + s[1] * 0.1, c[2] + Math.sin(a) * s[2] * 0.55], w * 0.5, w * 0.2, 6)); }
+    for (let i = 0; i < n; i++) { const a = d() * 6.283, y = d() * 1.75 - 0.75, q = Math.sqrt(Math.max(0, 1 - y * y)), f = 0.62 + d() * 0.3, v = 0.72 + 0.36 * clamp01((y + 0.75) / 1.6), t = pick(d, tones); this.heaps[Math.floor(d() * this.heaps.length)].put([c[0] + Math.cos(a) * q * s[0] * f, c[1] + y * s[1] * f, c[2] + Math.sin(a) * q * s[2] * f], [d() * 0.8, d() * 6.283, d() * 0.8], m * (o.size ?? 0.36) * (0.8 + d() * 0.5), [t[0] * v, t[1] * v, t[2] * v]); } }
+  done(k: Part) { for (const h of this.heaps) h.done(k); } }
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /* ---------- standing things where the painting has them ---------- */
 export type Foot = { x: number; z: number; w: number; d: number; y: number; f: P3 };

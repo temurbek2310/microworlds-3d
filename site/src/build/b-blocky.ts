@@ -1,4 +1,4 @@
-import { type P3, D, H, box } from './shape';
+import { type P3, D, H, box, dice } from './shape';
 import type { Kit, Put, RGB } from './kit';
 import type { Skin } from './skin';
 

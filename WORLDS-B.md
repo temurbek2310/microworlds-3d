@@ -1,0 +1,141 @@
+# Worlds B: 13 rebuilt Microworlds
+
+Branch `claude/serene-mayer-hxiehv`. All shapes and surfaces are code: no pictures, cut-outs, downloaded models or image textures on the blocks. The production build passes.
+
+## Read this first
+
+- **Flicker:** all 13 worlds are under the 1% limit during a slow turn. The highest is Blocky at 0.44%.
+- **Speed: 12 of the 13 worlds are slower than before**, by about 1.6 to 3.7 thousandths of a second per picture. Only Blocky is as fast as it was. The slowest, Futuristic City, takes 8.9 ms on the test computer, or about 110 pictures a second. Your brief asked not to make worlds clearly slower, and in percentage terms most of them are. The extra time goes mainly into the finer surface detail (grain, cracks, mortar, lichen). Weaker computers and phones were not tested.
+- **Backgrounds:** each world keeps its own scenery behind the block, not the plain paper of the paintings.
+
+## Results
+
+Flicker is the share of the picture that jumps sharply in brightness between two neighbouring frames, at worst. "Slow turn" covers six camera paths. "Fast turn" is three times quicker and has no limit in the brief. Speed is milliseconds per picture (lower is better), old and new versions timed one after the other: 1600 x 900, NVIDIA RTX 3050 laptop, average of two runs.
+
+| World | Slow turn before | Slow turn after | Fast turn after | Still camera after | Speed before | Speed after |
+|---|---|---|---|---|---|---|
+| Downtown | 0.93% | 0.38% | 2.61% | 0% | 4.5 ms | 6.1 ms |
+| Futuristic City | 2.41% | 0.26% | 1.58% | 0.01% | 7.2 ms | 8.9 ms |
+| Toxic Spill | 0.72% | 0.07% | 0.93% | 0.01% | 4.1 ms | 7.8 ms |
+| Extinction | 0.16% | 0.09% | 0.68% | 0.01% | 3.9 ms | 6.0 ms |
+| Old Farm | 0.08% | 0.19% | 2.09% | 0.02% | 3.3 ms | 5.7 ms |
+| Western Town | 0.20% | 0.20% | 1.35% | 0% | 4.2 ms | 6.4 ms |
+| Medieval | 0.33% | 0.25% | 1.03% | 0% | 5.4 ms | 7.1 ms |
+| Blocky | 0.30% | 0.44% | 1.61% | 0% | 2.7 ms | 2.6 ms |
+| Mars Mission | 0.04% | 0.04% | 0.36% | 0% | 4.2 ms | 6.3 ms |
+| Moon Landing | 0.34% | 0.36% | 1.71% | 0% | 3.0 ms | 5.0 ms |
+| Easter Island | 0.11% | 0.12% | 0.95% | 0% | 3.0 ms | 5.7 ms |
+| Hell | 0.03% | 0.05% | 0.76% | 0.01% | 3.5 ms | 5.5 ms |
+| Fossils | 0.03% | 0.04% | 0.90% | 0% | 3.1 ms | 5.8 ms |
+
+Flicker rose a little in Old Farm and Blocky, and by 0.02 points or less in Moon Landing, Easter Island, Hell and Fossils. All stay well under 1%.
+
+## World by world
+
+### Downtown
+
+Code: `site/src/build/b-downtown.ts`
+
+- **Changed:** Towers, white flats, school, playing field, palms, streets and tunnel mouths rebuilt at measured positions. Cars and helicopter kept.
+- **Still differs from the painting:** Tower tops show more roof. The flats are simpler. The painted shadow across the playing field is missing.
+
+### Futuristic City
+
+Code: `site/src/build/b-future.ts`
+
+- **Changed:** Striped tower, spire, round arena with guitar, poster building, sea wall, monorail, park and hexagonal tunnels rebuilt. Train, flying cars and tunnel lights kept, slow. A calm haze over the far windows removed most of the old flicker.
+- **Still differs from the painting:** The poster face is hard to recognise. Tree crowns bunch together. Spire and arena are simplified. The orange seam is sharper. Tunnels keep a thin dark frame.
+
+### Toxic Spill
+
+Code: `site/src/build/b-toxic.ts`
+
+- **Changed:** Barrels, broken slabs, slime pools and glowing seams in the cut walls rebuilt. Slime moves slowly.
+- **Still differs from the painting:** The lying barrel is smaller and less end-on. Slime is more even. The leak is small. Slates at the back left are less layered. Some stones are browner.
+
+### Extinction
+
+Code: `site/src/build/b-extinction.ts`
+
+- **Changed:** Three ruins with real broken walls and floors, stream, bus, car wreck, shelter, hollows in the cut walls. A white glare on the stream was removed.
+- **Still differs from the painting:** Cut walls are rougher and the hollows blacker. The back hall is straighter. The right house has a simpler interior. The stream is smoother with fewer stones. The bus is slightly small.
+
+### Old Farm
+
+Code: `site/src/build/b-farm.ts`
+
+- **Changed:** Barn, wind pump, fence, path and real combed grass; layered cut walls. Pump and birds kept.
+- **Still differs from the painting:** Grass is more even. The block outline is bumpier at the left. The cut stone is less layered. The weather vane is barely visible.
+
+### Western Town
+
+Code: `site/src/build/b-western.ts`
+
+- **Changed:** Saloon, balcony, porches, second house, horse, signs, cracked ground. Gold glints kept, slower, dimmer and fewer.
+- **Still differs from the painting:** Sign lettering is blockier. Wood is redder. Cut walls are lighter and rougher. Scrub is paler. The porch barrel is hidden.
+
+### Medieval
+
+Code: `site/src/build/b-medieval.ts`
+
+- **Changed:** Keep, timbered house, bridge, stream, waterfall, pool, boulders, sheds, heather. Waterfall, birds and smoke kept.
+- **Still differs from the painting:** Rocks are blockier. The bridge wall hides its cobbles. The stream has fewer stones. Heather is more purple. The cut walls lack the slanted layers.
+
+### Blocky
+
+Code: `site/src/build/b-blocky.ts`
+
+- **Changed:** Terraces, pond, beach, three trees with separate leaves, tufts, flowers, ores.
+- **Still differs from the painting:** Crowns are fuller with fewer gaps. Tufts have thinner stalks. Water reflects less. Some terrace edges are up to one square off.
+
+### Mars Mission
+
+Code: `site/src/build/b-mars.ts`
+
+- **Changed:** Rover with six wheels, arm, mast and power unit; rocky ridge and ground. The rover camera turns slowly.
+- **Still differs from the painting:** The ridge is smoother. Wheel bars are thinner. The camera front has round lenses. The right wall is lighter.
+
+### Moon Landing
+
+Code: `site/src/build/b-moon.ts`
+
+- **Changed:** Lander with folded shell panels, foil, ladder and dishes; astronaut, flag, bootprints, boulders along the near edge.
+- **Still differs from the painting:** The lander body is slightly wide and cleaner. Shadows are lighter. The astronaut stands stiffer. Boulders are rougher.
+
+### Easter Island
+
+Code: `site/src/build/b-easter.ts`
+
+- **Changed:** Two carved figures and a third sunk to its nose, lichen rocks, heath, driftwood, dark earth walls. The heath moves very gently.
+- **Still differs from the painting:** Brows are heavier, chins overhang less and the pale streaks are weaker. Heath looks like soft grass, not small shrubs, and is paler.
+
+### Hell
+
+Code: `site/src/build/b-hell.ts`
+
+- **Changed:** Every crag built on its painted outline; lava river, red cracks, seeps in the walls, crumbs at the foot. Lava creeps slowly and never blinks.
+- **Still differs from the painting:** The river cools less towards the edge. Seeps are more solid. The dark cave in the right wall is weak. The chipped corners are more regular.
+
+### Fossils
+
+Code: `site/src/build/b-fossils.ts`
+
+- **Changed:** Hunter skull inside pegs and string, three-horned skull, spade, over 100 placed rocks, rippled sand, skeleton in the left wall.
+- **Still differs from the painting:** The hunter snout is longer and lower. The horned skull is lumpier with a larger frill. Dunes are flatter. The wall skeleton is faint. Walls are grainier, with smaller dark stains.
+
+## Files
+
+- `cities.ts`, `towns.ts` and `barren.ts` now only point to the `b-` files.
+- Shared by these 13 worlds only: `b-kit.ts` (surfaces, stones, grass, buildings), `b-crag.ts` (crags and lava), `b-settle.ts` (joins parts that never move, so fewer are drawn).
+- `places.ts`: only the Downtown and Futuristic City entries changed. No shared file was touched. The credits are unchanged.
+
+## Recommended fix in a shared file
+
+- `moods.ts`, `openSky`: the strength of the haze over far land is fixed at `exp(-h*34)`. Make it a setting per world. The far neon windows of Futuristic City flicker without more haze. I worked around it with `farHaze` in `b-kit.ts`.
+
+## What was not checked
+
+- Other graphics cards, phones, and browsers other than Chrome.
+- All worlds were viewed from nine directions (front, sides, back, high, low). After the last speed changes, only the front views were looked at again; flicker was measured again from several directions.
+- Flicker was measured by comparing frames, never by eye. It covers set camera paths, not every possible view.
+- A few worlds took their last comparison round after the first save: Extinction, Medieval, Blocky and Mars Mission.

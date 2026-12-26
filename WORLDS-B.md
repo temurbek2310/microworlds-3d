@@ -39,6 +39,11 @@ The table above is from the first rebuild. This one compares the refined worlds 
 | Moon Landing | 0.32% | 0.31% | 1.98% | 0% | 5.7 ms | 5.5 ms |
 | Mars Mission | 0.04% | 0.06% | 0.30% | 0% | 6.5 / 6.7 ms | 6.5 / 6.0 ms |
 | Easter Island | 0.12% | 0.18% | 0.50% | 0% | 7.1 / 6.8 ms | 6.6 / 6.5 ms |
+| Futuristic City | 0.26% | 0.24% | 1.57% | 0.05% | 11.3 ms | 10.6 ms |
+| Downtown | 0.38% | 0.34% | 2.58% | 0% | 7.9 ms | 6.75 ms |
+| Extinction | 0.09% | 0.09% | 0.79% | 0% | 6.45 ms | 6.45 ms |
+
+Downtown and Extinction speeds are from 24 paired rounds in alternating order, because the laptop's own speed drifted more than the difference between versions. Downtown was faster in all 24 rounds. Extinction showed no difference. Earlier, shorter runs of Extinction showed it 0 to 0.5 ms slower.
 
 ## World by world
 
@@ -47,14 +52,16 @@ The table above is from the first rebuild. This one compares the refined worlds 
 Code: `site/src/build/b-downtown.ts`
 
 - **Changed:** Towers, white flats, school, playing field, palms, streets and tunnel mouths rebuilt at measured positions. Cars and helicopter kept.
-- **Still differs from the painting:** Tower tops show more roof. The flats are simpler. The painted shadow across the playing field is missing.
+- **Refined:** Tower tops slope back as painted, so less roof shows. Flats have fewer, larger windows. The shadow lies across the field. Walls have thin slanted layers, speckled stone and a red base. Deeper glass, darker park, cooler school, dark trees by the school, larger rotor disc.
+- **Still differs from the painting:** The front tower lacks its two staggered wings and the painted roof frames. The pale windows on the glass towers are more evenly scattered. The bright reflection on the tall tower is patchier. The right white tower has a coarser lattice. The three round trees at the left run together. Rust stains on the front wall are larger, and its speckles are weaker.
 
 ### Futuristic City
 
 Code: `site/src/build/b-future.ts`
 
 - **Changed:** Striped tower, spire, round arena with guitar, poster building, sea wall, monorail, park and hexagonal tunnels rebuilt. Train, flying cars and tunnel lights kept, slow. A calm haze over the far windows removed most of the old flicker.
-- **Still differs from the painting:** The poster face is hard to recognise. Tree crowns bunch together. Spire and arena are simplified. The orange seam is sharper. Tunnels keep a thin dark frame.
+- **Refined:** Layered walls with a glowing seam, glass spire, stepped crown, arena with fins, rounded guitar, clearer face on the big screen, poster moved into view, larger train, denser stones, smaller leaves.
+- **Still differs from the painting:** The face has finer eyes and a faint nose. The woman poster is simplified. The arena is smoother and lighter and its lower drum shows too much. The guitar is plainer. Trees are less crisp and there is little teal haze between buildings. Foam is flatter. House windows are bigger. The train has no graffiti.
 
 ### Toxic Spill
 
@@ -68,7 +75,8 @@ Code: `site/src/build/b-toxic.ts`
 Code: `site/src/build/b-extinction.ts`
 
 - **Changed:** Three ruins with real broken walls and floors, stream, bus, car wreck, shelter, hollows in the cut walls. A white glare on the stream was removed.
-- **Still differs from the painting:** Cut walls are rougher and the hollows blacker. The back hall is straighter. The right house has a simpler interior. The stream is smoother with fewer stones. The bus is slightly small.
+- **Refined:** Crusty rust and ochre rock, shallow caves with soft rims, long overhang on the right. Left house has an open attic and two rubble-covered roof strips. Right house is torn open with tilted floors, beams and a larger rubble heap. Wider arches on the back hall. Darker, narrower-looking stream with wet stones and dark banks. Smaller bus, sign now visible.
+- **Still differs from the painting:** Floors inside the right house are still too level, and its corner bay is thinner and less round. The back hall is straighter, with stepped arches and no hanging roof rags. The right rock face is lumpier. The left cave is less deep. A hard house shadow crosses the stream. Stones in the stream are too even. The bus is plainer. Ground gravel is coarser.
 
 ### Old Farm
 
@@ -139,7 +147,7 @@ Code: `site/src/build/b-fossils.ts`
 ## Files
 
 - `cities.ts`, `towns.ts` and `barren.ts` now only point to the `b-` files.
-- Shared by these 13 worlds only: `b-kit.ts` (surfaces, stones, grass, buildings), `b-crag.ts` (crags and lava), `b-settle.ts` (joins parts that never move, so fewer are drawn).
+- Shared by these 13 worlds only: `b-kit.ts` (surfaces, stones, grass, buildings), `b-crag.ts` (crags and lava), `b-settle.ts` (joins parts that never move, so fewer are drawn). In the second refinement `b-settle.ts` also merges paints that are written identically. Ten worlds use it and were compared with the old version: Blocky and Downtown were identical pixel for pixel. The others differ a little between any two pictures because things move, and they stayed within that range or looked the same side by side.
 - `places.ts`: only the Downtown and Futuristic City entries changed. No shared file was touched. The credits are unchanged.
 
 ## Recommended fix in a shared file

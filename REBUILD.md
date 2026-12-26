@@ -93,4 +93,4 @@ What still differs from the paintings for the second half of the worlds is in WO
 - Crystal Caves: crystals less glassy. Ethereum Mine: rounder boulders. Lonely Island: bushier, lighter palms. Mediterranean: rounder pines and cliffs, no weed or coral.
 - Shipwreck: weathering of the planks and sails is plainer, the far surf is less white, and the crag is made of cleaner columns.
 - North Pole: the ice is a little rounder than the painted ice, and the floes are flatter. The falling snow alone makes about 1% of the picture jump (0.0 to 0.2% without it); it is set in world.ts.
-- Antarctica: the falls look more like curtains than mist, and the pool is calmer.
+- Antarctica: the ice has fewer fine cracks and more blue patches than the painted ice, the foam is in larger patches, there is less spray at the foot of the falls, and the snow on the left is smoother.

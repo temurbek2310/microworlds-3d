@@ -89,7 +89,7 @@ The old version of a world stays until its new one is approved.
 What still differs from the paintings for the second half of the worlds is in WORLDS-B.md. For the first half:
 
 - Tropical Shore: rocks softer-edged and less tightly packed than the painted ones, foam in short streaks instead of lace, scrub coarser, seabed greener on the left. Volcanic Wasteland: softer arch, more small dark flecks in the lava.
-- Mount Everest, Canyons, Egyptian Desert: small differences in rock detail. Nuclear Wasteland: fewer, thicker cracks in the towers and simpler mud pools.
+- Mount Everest, Canyons, Egyptian Desert: small differences in rock detail. Nuclear Wasteland: the tower cracks form closed plates more than forked lines, the glowing seam has flatter colour, and the rust drips are fewer and wider.
 - Crystal Caves: crystals lack the soft folded glass and white bloom, the right wall is blotchier with fewer long streaks, and fewer separate stones stand on the right bank. Ethereum Mine: the entrance is built of more, smaller stones than the painted one, its tunnel is bluer and shows no inner posts, and the heather is flatter. Lonely Island: boulders more even and less tightly packed, right palm thinner, water greyer. Mediterranean: pines spread too evenly with little bare earth, cliffs more regular, weed and coral softer, water darker under the boat.
 - Shipwreck: weathering of the planks and sails is plainer, the far surf is less white, and the crag is made of cleaner columns.
 - North Pole: the ice is a little rounder than the painted ice, and the floes are flatter. The falling snow alone makes about 1% of the picture jump (0.0 to 0.2% without it); it is set in world.ts.

@@ -97,7 +97,12 @@ It keeps the real artwork. The back of each block was never pictured, so it is m
 3. **Done: full 3D for the remaining 23.** `site/scripts/atlas.mjs` holds the hand-traced shapes, `npm run forge` builds the blocks from them, `site/scripts/places.mjs` computes the skies, far land and grounds, and `site/src/places.ts` sets each world's light, colours and weather. The first three worlds keep their own scripts.
    - The unseen sides come from `site/scripts/backs.mjs`: plain stone wrapped round rocks and statues, whole crystals, and building walls laid flat, cleaned and continued. Per-world marks for these are in the atlas (`barks`, `shards`, `trust`, `plain`, `panes`, `mend`).
 4. **Done: movement.** Every world has a living sky, and most have weather or drifting dust; water, glow, birds, boats, palms, penguins, smoke and flying cars move. The last six are in too: lighthouse beam (`beacon` in `src/places.ts`), waterfall (`flow` in the atlas), monorail (`beam` things with `move: run`), rover camera head (`move: look`), tunnel lights (`lamps` in `src/places.ts`) and gold glints (`gold` in the atlas).
-5. Phone layout, loading speed, keyboard use and reduced motion.
+5. **Done: real models.** The picture-covered blocks were replaced by models built only in code (see REBUILD.md), then every world was compared with its painting and refined.
+6. **Done: phone layout, loading speed, keyboard use and calm mode.**
+   - Phones upright and on their side have their own layouts. They load half-size background pictures (`site/scripts/small.mjs`, about a third of the download) and slow devices draw a little less finely.
+   - The worlds' code comes in five parts, loaded only when needed; a short notice shows if a world takes a moment.
+   - Keys: left and right change world, W A S D turn, plus and minus zoom, 0 goes back to the front, M opens the list, C is calm mode, ? shows the keys.
+   - Calm mode stops all movement. It follows the device's reduced-motion setting until the visitor chooses, and the choice is remembered.
 
 ## Before going public
 

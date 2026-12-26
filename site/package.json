@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "prepare-scenery": "node scripts/scenery.mjs && node scripts/places.mjs",
+    "prepare-scenery": "node scripts/scenery.mjs && node scripts/places.mjs && node scripts/small.mjs",
     "dev": "vite --port 5183 --strictPort",
     "build": "tsc --noEmit && vite build"
   },

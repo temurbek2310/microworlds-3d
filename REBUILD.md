@@ -78,3 +78,17 @@ The old version of a world stays until its new one is approved.
 - The front will no longer be the exact painting. It will look like a 3D model of it.
 - Natural and complex shapes (skulls, horse, astronaut, ship) are the hardest to model in code and will be simpler than the paintings.
 - Real shadows and more detail cost drawing time, so phones may need a lighter setting.
+
+## Final check of all 26 worlds (26 December 2026)
+
+- Every world was looked at from four sides. In a slow turn, at most 0.64% of the picture jumps in brightness (Mount Everest from behind); most worlds are under 0.3%. There is no lightning or flashing.
+- Land meshes are kept coarser than first drawn (`fair` in `site/src/build/kit.ts`): triangles smaller than a few dots had made the graphics card repeat its work. The slowest worlds became roughly a third faster and look the same.
+- On basic built-in laptop graphics the four heaviest worlds that were timed live (Hell, Toxic Spill, Futuristic City, Fossils) run at about 29 to 36 pictures a second. No real phone has been tried.
+- Two worlds may give a surface the same name; each surface program is now told apart by its code (`stamp` in `a-kit.ts`). Before that, going from Easter Island to Western Town crashed.
+
+What still differs from the paintings for the second half of the worlds is in WORLDS-B.md. For the first half:
+
+- Tropical Shore: rounder crags. Volcanic Wasteland: softer arch, more small dark flecks in the lava.
+- Mount Everest, Canyons, Egyptian Desert: small differences in rock detail. Nuclear Wasteland: fewer, thicker cracks in the towers and simpler mud pools.
+- Crystal Caves: crystals less glassy. Ethereum Mine: rounder boulders. Lonely Island: bushier, lighter palms. Mediterranean: rounder pines and cliffs, no weed or coral.
+- Shipwreck: smoother hull, no rope ladders, water more teal. North Pole: softer iceberg, simpler boat, igloo half hidden. Antarctica: the falls look more like curtains than mist, and the pool is calmer.

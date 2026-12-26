@@ -81,14 +81,17 @@ export class Kit extends Part {
   spot(px: number, py: number): P3 { let y = 0, p = spot(px, py, 0); for (let i = 0; i < 12; i++) { p = spot(px, py, y); y += (this.height(clamp(p[0]), clamp(p[2], -D, 0)) - y) * 0.6; } return [p[0], this.height(clamp(p[0]), clamp(p[2], -D, 0)), p[2]]; }
 
   async land(o: LandOf) {
-    const n = o.n ?? 200, m = Math.round(n * D), h = this.height = o.h, pos: number[] = [], idx: number[] = [], col: number[] = [], y = new Float32Array((n + 1) * (m + 1)), nor: number[] = [];
+    // Triangles smaller than a few dots make the graphics card work out the same dot several times over, so the mesh is
+    // kept a little coarser than a world asks for; the fine relief comes from the surface itself. Walls with holes stay finer, or the rims would show teeth.
+    const fair = (a: number, least: number) => Math.round(Math.min(a, Math.max(least, a * (o.cut ? 0.9 : 0.62))));
+    const n = fair(o.n ?? 200, 120), m = Math.round(n * D), h = this.height = o.h, pos: number[] = [], idx: number[] = [], col: number[] = [], y = new Float32Array((n + 1) * (m + 1)), nor: number[] = [];
     for (let j = 0; j <= m; j++) { for (let i = 0; i <= n; i++) y[j * (n + 1) + i] = h(i / n, (-j / m) * D); await this.rest(); }
     const Y = (i: number, j: number) => y[clamp(j, 0, m) * (n + 1) + clamp(i, 0, n)], dx = 1 / n, dz = D / m;
     if (o.top !== false) {
       for (let j = 0; j <= m; j++) { for (let i = 0; i <= n; i++) { const gx = (Y(i + 1, j) - Y(i - 1, j)) / (dx * ((i > 0 ? 1 : 0) + (i < n ? 1 : 0))), gz = -(Y(i, j + 1) - Y(i, j - 1)) / (dz * ((j > 0 ? 1 : 0) + (j < m ? 1 : 0))), l = Math.hypot(gx, 1, gz), x = i / n, z = (-j / m) * D; pos.push(x, Y(i, j), z); nor.push(-gx / l, 1 / l, -gz / l); if (o.col) col.push(...o.col(x, z, Y(i, j), 1 - 1 / l)); if (i && j) { const k = j * (n + 1) + i; Math.abs(Y(i, j) - Y(i - 1, j - 1)) < Math.abs(Y(i - 1, j) - Y(i, j - 1)) ? idx.push(k, k - 1, k - n - 2, k, k - n - 2, k - n - 1) : idx.push(k - n - 2, k - n - 1, k - 1, k - 1, k - n - 1, k); } } await this.rest(); }
       const g = raw(pos, idx, nor); if (o.col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (o.x) { const f = o.x; g.setAttribute('aX', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, (_, i) => f(pos[i * 3], pos[i * 3 + 2])), 1)); } this.add(o.skin, g);
     }
-    const R = o.rows ?? 44, rough = o.rough ?? 0.006;
+    const R = fair(o.rows ?? 44, 40), rough = o.rough ?? 0.006;
     for (let side = 0; side < 4; side++) { // 0 left (x = 0), 1 right (z = 0), 2 far right (x = 1), 3 far left (z = -D)
       const across = side % 2 ? n : m, len = side % 2 ? 1 : D, p: number[] = [], t: number[] = [], X: number[] = [], c: number[] = [], out: P3 = side === 0 ? [-1, 0, 0] : side === 1 ? [0, 0, 1] : side === 2 ? [1, 0, 0] : [0, 0, -1];
       for (let i = 0; i <= across; i++) { const s = i / across, x = side === 0 ? 0 : side === 2 ? 1 : side === 1 ? s : 1 - s, z = side === 1 ? 0 : side === 3 ? -D : side === 0 ? -D + s * D : -s * D, top = Y(Math.round(x * n), Math.round((-z / D) * m));

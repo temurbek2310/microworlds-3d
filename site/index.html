@@ -4,12 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Microworlds in 3D</title>
+    <meta name="description" content="Twenty-six small worlds on square blocks, rebuilt in 3D from the Microworlds posters. Turn each one all the way around." />
+    <meta name="theme-color" content="#14181b" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 5 29 12v9L16 28 3 21v-9z'/></svg>" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <canvas id="stage" aria-label="3D microworld. Drag to look all around it."></canvas>
+    <canvas id="stage" tabindex="0" role="img" aria-label="3D microworld. Drag to look all around it." aria-describedby="keys"></canvas>
     <header class="edition" aria-hidden="true"><span id="no"></span><span class="edition-note"><span id="kind">Original</span><br />edition</span></header>
+    <button id="calm" aria-pressed="false">Calm mode</button>
     <button id="worlds" aria-expanded="false" aria-controls="index">All 26 worlds</button>
     <nav id="index" aria-label="Worlds" hidden></nav>
     <section class="caption" aria-live="polite">
@@ -20,6 +23,9 @@
     <button id="prev" class="step" aria-label="Previous world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
     <button id="next" class="step" aria-label="Next world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
     <p id="hint" class="hint">Drag to look all around</p>
+    <p id="keys" class="keys" hidden>Left and right change world. W, A, S, D turn it. Plus and minus zoom. 0 goes back to the front. M opens the list. C is calm mode.</p>
+    <p id="wait" class="wait" role="status" hidden></p>
+    <noscript><p class="fail">This page needs JavaScript to draw its 3D worlds.</p></noscript>
     <p id="fail" class="fail" role="alert" hidden></p>
   </body>
 </html>

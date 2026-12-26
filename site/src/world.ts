@@ -19,6 +19,9 @@ export const grain = (() => {
 /** How far the viewer has walked around the block, in radians. */
 export const facing = { yaw: 0 };
 
+// Phones get half-size background pictures: a quarter of the memory, and far less to download.
+const SMALL = Math.min(screen.width, screen.height) <= 500 || !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+const picture = (name: string) => `${import.meta.env.BASE_URL}${name}${SMALL ? '-s' : ''}.webp`;
 const loader = new THREE.TextureLoader();
 async function texture(url: string, aniso: number) {
   const t = await loader.loadAsync(url);
@@ -37,11 +40,11 @@ async function around(url: string, far: boolean) {
 // Pictures several worlds share are kept while any loaded world still needs them.
 const shared = new Map<string, { users: number; map: Promise<THREE.Texture> }>();
 function borrow(name: string, aniso: number) {
-  const url = `${import.meta.env.BASE_URL}${name}.webp`; let s = shared.get(url);
+  const url = picture(name); let s = shared.get(url);
   if (!s) { s = { users: 0, map: /ground|veil/.test(name) ? texture(url, aniso).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }) : around(url, /land/.test(name)) }; shared.set(url, s); s.map.catch(() => shared.delete(url)); }
   s.users++; return s.map;
 }
-function giveBack(name: string) { const url = `${import.meta.env.BASE_URL}${name}.webp`, s = shared.get(url); if (s && !--s.users) { shared.delete(url); void s.map.then((t) => t.dispose()); } }
+function giveBack(name: string) { const url = picture(name), s = shared.get(url); if (s && !--s.users) { shared.delete(url); void s.map.then((t) => t.dispose()); } }
 // grounds that already belong to one of the first worlds
 const GROUNDS: Record<string, string> = { sea: 'worlds/shipwreck/ground', lava: 'worlds/volcanic-wasteland/ground' };
 export type Scenery = { sky: THREE.Texture; land: THREE.Texture; ground: THREE.Texture; veil: THREE.Texture | null };

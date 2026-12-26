@@ -4,6 +4,7 @@ import '@fontsource/barlow-condensed/latin-500.css';
 import './style.css';
 import * as THREE from 'three';
 import { World, type Shot, facing, grain } from './world';
+import SHOT from './camera.json';
 import { airFrag, moodFrag, moodVert } from './moods';
 
 // the collection in its own numbering; the guest edition comes last
@@ -18,7 +19,11 @@ const TILT_UP = THREE.MathUtils.degToRad(42), TILT_DOWN = THREE.MathUtils.degToR
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('stage');
 const caption = document.querySelector<HTMLElement>('.caption')!;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Calm mode: nothing on the blocks or in the sky moves and the view never turns by itself. It follows the device's own
+// setting until the visitor chooses for themselves, and that choice is remembered.
+const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+const remember = { get: () => { try { return localStorage.getItem('calm'); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem('calm', v); } catch { /* private windows may refuse */ } } };
+const calm = { matches: remember.get() ? remember.get() === 'yes' : quiet.matches };
 const clamp = THREE.MathUtils.clamp;
 
 async function start() {
@@ -26,10 +31,10 @@ async function start() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // every material hands over finished screen colours
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // drawn finer than the screen and shrunk to fit: this is what keeps small leaves and stones from flickering in motion
-  const least = Math.max(Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio * 1.4, 2)); let sharp = Math.max(least, Math.min(devicePixelRatio * 1.6, 2.2)); renderer.setPixelRatio(sharp);
+  const least = Math.max(Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio * 1.4, 2)), floor = Math.min(devicePixelRatio, 1.25); let sharp = Math.max(least, Math.min(devicePixelRatio * 1.6, 2.2)); renderer.setPixelRatio(sharp);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.05, 30);
   const time = { value: 0 }, px = { value: 1000 };
-  const shot: Shot = await fetch(`${import.meta.env.BASE_URL}worlds/camera.json`).then((r) => r.json());
+  const shot: Shot = SHOT;
   const flip = (a: number[]) => new THREE.Vector3(a[0], a[1], -a[2]);
 
   // the painter's viewpoint
@@ -78,15 +83,18 @@ async function start() {
     document.documentElement.style.setProperty('--u', `${h / unitsTall}px`);
     px.value = (h * renderer.getPixelRatio()) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / 2 * 1.2;
   }
-  addEventListener('resize', fit); fit();
+  addEventListener('resize', () => { fit(); wake(); }); fit();
+
+  // In calm mode a settled picture is not drawn again until something changes, which also saves the battery.
+  let awake = 30; const wake = () => { awake = 30; };
 
   /* --- turning --- */
   let yaw = 0, tilt = REST, yawTo = 0, tiltTo = REST, held = false, last = performance.now(), stroll = 0;
   const pointers = new Map<number, { x: number; y: number }>(); let pinch = 0;
-  const touched = () => { last = performance.now(); $('hint').classList.add('gone'); };
+  const touched = () => { last = performance.now(); $('hint').classList.add('gone'); wake(); };
   const turn = (dx: number, dy: number) => { yawTo += dx; tiltTo = clamp(tiltTo + dy, -TILT_DOWN, TILT_UP); touched(); };
   const gap = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 1) { yawTo = yaw; tiltTo = tilt; } else if (pointers.size === 2) pinch = gap(); held = true; canvas.classList.add('held'); });
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 1) { yawTo = yaw; tiltTo = tilt; } else if (pointers.size === 2) pinch = gap(); held = true; canvas.classList.add('held'); wake(); });
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
@@ -112,29 +120,40 @@ async function start() {
     if (!incoming) return;
     now = incoming; incoming = null; now.show(0, 0, 1); stand('A', now); back.material.uniforms.uMix.value = 0; tidy();
   }
+  // shown only when a world takes a moment to arrive
+  let waiting = 0; const busy = (id: string) => { clearTimeout(waiting); $('wait').hidden = true; if (id) waiting = window.setTimeout(() => { $('wait').textContent = `Building ${WORLDS.find((w) => w[0] === id)![2]}`; $('wait').hidden = false; }, 350); };
   async function go(id: string) {
-    if (want === id) return; want = id;
+    if (want === id) return; want = id; busy(id);
     try {
-      const w = await get(id); if (want !== id) return;
+      const w = await get(id); if (want !== id) return; busy(''); wake();
       settle(); if (now === w) return;
       $('fail').hidden = true; history.replaceState(null, '', `#${id}`);
       if (!now) { now = w; w.show(0, 0, 1); stand('A', w); stand('B', w); label(w); tidy(); return; }
       incoming = w; wiped = 0; stand('B', w); w.show(-2, 1, 0);
       document.body.classList.add('swap'); setTimeout(() => { if (want === id) { label(w); document.body.classList.remove('swap'); } }, calm.matches ? 0 : 420);
     } catch (e) {
-      console.error(e); want = now?.meta.id ?? '';
+      if (want !== id) return; console.error(e); busy(''); want = now?.meta.id ?? '';
       $('fail').textContent = 'That world could not be loaded. Check the connection and try again.'; $('fail').hidden = false;
     }
   }
   const step = (d: number) => go(ORDER[(ORDER.indexOf(want) + d + ORDER.length) % ORDER.length]);
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  const calmer = $('calm');
+  function still(on: boolean) { calm.matches = on; calmer.setAttribute('aria-pressed', String(on)); document.documentElement.classList.toggle('calm', on); last = performance.now(); if (on) yawTo = yaw; wake(); }
+  calmer.onclick = () => { still(!calm.matches); remember.set(calm.matches ? 'yes' : 'no'); };
+  quiet.addEventListener('change', () => { if (!remember.get()) still(quiet.matches); }); still(calm.matches);
   addEventListener('hashchange', () => { const id = location.hash.slice(1); if (ORDER.includes(id)) go(id); });
   addEventListener('keydown', (e) => {
-    const a = 0.09; if (e.key === 'Escape') return unfold(false); if (!menu.hidden && e.key.startsWith('Arrow')) { e.preventDefault(); const all = buttons.map(([, b]) => b), at = all.indexOf(document.activeElement as HTMLButtonElement), d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key] ?? 0; all[clamp(at + d, 0, all.length - 1)].focus(); return; }
+    const a = 0.09; if (e.key === 'Escape') { $('keys').hidden = true; return unfold(false); } if (!menu.hidden && e.key.startsWith('Arrow')) { e.preventDefault(); const all = buttons.map(([, b]) => b), at = all.indexOf(document.activeElement as HTMLButtonElement), d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key] ?? 0; all[clamp(at + d, 0, all.length - 1)].focus(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
-    else if (e.key === 'a') turn(-a, 0); else if (e.key === 'd') turn(a, 0); else if (e.key === 'w') turn(0, a); else if (e.key === 's') turn(0, -a); else if (e.key === 'f') front();
+    const key = e.key.toLowerCase(), closer = (f: number) => { zoomTo = clamp(zoomTo * f, 1, 2.2); touched(); };
+    if (/^(arrow|[adwsfcm+=\-0]$)/.test(key)) $('keys').hidden = true;
+    if (key === 'arrowright') step(1); else if (key === 'arrowleft') step(-1); else if (key === 'arrowup') { e.preventDefault(); turn(0, a); } else if (key === 'arrowdown') { e.preventDefault(); turn(0, -a); }
+    else if (key === '+' || key === '=') closer(1.15); else if (key === '-') closer(1 / 1.15); else if (key === '0') front(); else if (key === 'm') unfold(true); else if (key === 'c') calmer.click(); else if (key === '?') $('keys').hidden = !$('keys').hidden;
+    else if (key === 'a') turn(-a, 0); else if (key === 'd') turn(a, 0); else if (key === 'w') turn(0, a); else if (key === 's') turn(0, -a); else if (key === 'f') front();
   });
+  // someone moving through the page by keyboard gets the keys shown; a touch or click puts them away
+  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) $('keys').hidden = false; }); canvas.addEventListener('blur', () => { $('keys').hidden = true; }); canvas.addEventListener('pointerdown', () => { $('keys').hidden = true; });
 
   /* --- every frame --- */
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
@@ -150,9 +169,9 @@ async function start() {
   let before = performance.now(), frozen = false, slow = 0, count = 0;
   // If a device cannot keep up, draw slightly fewer pixels instead of stuttering.
   function pace(ms: number) {
-    if (document.hidden || ms > 250 || sharp <= least) { slow = count = 0; return; }
+    if (document.hidden || ms > 250 || sharp <= floor) { slow = count = 0; return; }
     count++; if (ms > 24) slow++;
-    if (count === 60) { if (slow > 36) { sharp = Math.max(least, sharp * 0.85); renderer.setPixelRatio(sharp); fit(); } slow = count = 0; }
+    if (count === 60) { if (slow > 36) { sharp = Math.max(floor, sharp * 0.85); renderer.setPixelRatio(sharp); fit(); } slow = count = 0; }
   }
   function frame(t: number) {
     if (!frozen && now && !incoming) pace(t - before);
@@ -170,6 +189,7 @@ async function start() {
       now?.show(edge, -1, 1 - e); incoming.show(edge, 1, e); back.material.uniforms.uMix.value = e; incoming.move(time.value);
       if (wiped === 1) settle();
     }
+    if (calm.matches && !frozen && !incoming) { if (Math.abs(yawTo - yaw) + Math.abs(tiltTo - tilt) + Math.abs(zoomTo - zoom) > 1e-4) wake(); if (awake <= 0) return; awake--; }
     now?.move(time.value); place(); draw();
   }
   renderer.setAnimationLoop(frame);

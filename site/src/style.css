@@ -41,3 +41,29 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; opac
 .paper .caption, .paper #worlds { text-shadow: 0 0 1em rgb(255 255 255 / .55); }
 @media (max-width: 640px) { .step { top: auto; bottom: 1rem; translate: none; } .edition { left: 1.1rem; } #worlds { right: .7rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#calm { position: fixed; top: max(1.1rem, env(safe-area-inset-top)); right: 9.4rem; z-index: 3; appearance: none; border: 0; background: none; color: inherit; font: 500 1.1rem/1 'Barlow Condensed', sans-serif; letter-spacing: .04em; min-height: 44px; padding: 0 .5rem; cursor: pointer; text-shadow: 0 0 .9em rgb(0 0 0 / .45); display: flex; align-items: center; gap: .5em; }
+#calm::before { content: ''; width: 1.7em; height: .95em; border: 1.5px solid currentColor; border-radius: 1em; background: radial-gradient(circle at .42em 50%, currentColor .24em, transparent .27em); }
+#calm[aria-pressed='true']::before { background: radial-gradient(circle at calc(100% - .42em) 50%, currentColor .24em, transparent .27em); }
+.paper #calm { text-shadow: 0 0 1em rgb(255 255 255 / .55); }
+.keys, .wait { position: fixed; left: 50%; translate: -50% 0; z-index: 2; width: max-content; max-width: calc(100vw - 2rem); padding: .6rem .9rem; border-radius: 4px; background: rgb(16 19 22 / .9); color: #f4f1ec; font-size: 1.05rem; line-height: 1.35; text-align: center; pointer-events: none; }
+.keys { top: 5rem; }
+.wait { top: 46%; }
+.keys[hidden], .wait[hidden] { display: none; }
+.calm * { transition: none !important; }
+
+/* phones held upright: arrows sit either side of the lettering, within reach of a thumb */
+@media (max-width: 640px) {
+  .edition { gap: .6rem; } .edition-note { padding-left: .6rem; }
+  #worlds { font-size: 1rem; padding: 0 .4rem; } #calm { right: 7.3rem; font-size: 1rem; padding: 0 .3rem; gap: .4em; }
+  .step { bottom: max(1rem, env(safe-area-inset-bottom)); opacity: .8; }
+  h1 { font-size: clamp(1.5rem, 7.4vw, 2.6rem); }
+  .hint { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + .9rem); padding: 0 4rem; }
+}
+/* phones on their side: lettering moves to the lower left so it never covers the block */
+@media (max-height: 480px) and (orientation: landscape) {
+  .caption { top: auto; bottom: max(.9rem, env(safe-area-inset-bottom)); left: max(1.2rem, env(safe-area-inset-left)); right: auto; text-align: left; padding: 0; max-width: 34vw; }
+  .mark { display: none; } h1 { font-size: 1.5rem; } .credit { margin-top: .25em; } .hint { display: none; }
+  #prev { left: max(.4rem, env(safe-area-inset-left)); } #next { right: max(.4rem, env(safe-area-inset-right)); }
+}
+@media (max-width: 370px) { .edition-note { display: none; } }

@@ -81,14 +81,14 @@ The old version of a world stays until its new one is approved.
 
 ## Final check of all 26 worlds (26 December 2026)
 
-- Every world was looked at from four sides. In a slow turn, at most 0.64% of the picture jumps in brightness (Mount Everest from behind); most worlds are under 0.3%. There is no lightning or flashing.
+- Every world was looked at from four sides. In a slow turn, less than 1% of the picture jumps in brightness (worst: Mount Everest 0.87%, Mediterranean 0.86%), except North Pole, where the falling snow brings it to about 1.3%. There is no lightning or flashing.
 - Land meshes are kept coarser than first drawn (`fair` in `site/src/build/kit.ts`): triangles smaller than a few dots had made the graphics card repeat its work. The slowest worlds became roughly a third faster and look the same.
 - On basic built-in laptop graphics the four heaviest worlds that were timed live (Hell, Toxic Spill, Futuristic City, Fossils) run at about 29 to 36 pictures a second. No real phone has been tried.
 - Two worlds may give a surface the same name; each surface program is now told apart by its code (`stamp` in `a-kit.ts`). Before that, going from Easter Island to Western Town crashed.
 
 What still differs from the paintings for the second half of the worlds is in WORLDS-B.md. For the first half:
 
-- Tropical Shore: rocks softer-edged and less tightly packed than the painted ones, foam in short streaks instead of lace, scrub coarser, seabed greener on the left. Volcanic Wasteland: softer arch, more small dark flecks in the lava.
+- Tropical Shore: rocks softer-edged and less tightly packed than the painted ones, foam in short streaks instead of lace, scrub coarser, seabed greener on the left. Volcanic Wasteland: the arch is rounder and has fewer sharp planes and black scars, the crust has fewer ropy folds, and the lava pools are rounder and more evenly spread.
 - Mount Everest: the shaded wall has fewer ledges, the ice stream has fewer and wider cracks, and the left crag shows less bare rock. Canyons: the cliffs have fewer long cracks and dark stains, the butte is rounder with a less stepped top, and the scrub on the banks is thinner. Egyptian Desert: the ridges are shorter and rougher than the long painted gullies, with fewer pale channels between them, and the stone courses are straighter. Nuclear Wasteland: the tower cracks form closed plates more than forked lines, the glowing seam has flatter colour, and the rust drips are fewer and wider.
 - Crystal Caves: crystals lack the soft folded glass and white bloom, the right wall is blotchier with fewer long streaks, and fewer separate stones stand on the right bank. Ethereum Mine: the entrance is built of more, smaller stones than the painted one, its tunnel is bluer and shows no inner posts, and the heather is flatter. Lonely Island: boulders more even and less tightly packed, right palm thinner, water greyer. Mediterranean: pines spread too evenly with little bare earth, cliffs more regular, weed and coral softer, water darker under the boat.
 - Shipwreck: weathering of the planks and sails is plainer, the far surf is less white, and the crag is made of cleaner columns.

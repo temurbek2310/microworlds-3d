@@ -42,8 +42,11 @@ The table above is from the first rebuild. This one compares the refined worlds 
 | Futuristic City | 0.26% | 0.24% | 1.57% | 0.05% | 11.3 ms | 10.6 ms |
 | Downtown | 0.38% | 0.34% | 2.58% | 0% | 7.9 ms | 6.75 ms |
 | Extinction | 0.09% | 0.09% | 0.79% | 0% | 6.45 ms | 6.45 ms |
+| Fossils | 0.04% | 0.05% | 0.59% | 0% | 5.5 ms | 4.5 ms |
+| Toxic Spill | 0.08% | 0.07% | 0.96% | 0% | 7.2 ms | 6.4 ms |
+| Hell | 0.05% | 0.03% | 0.66% | 0% | 5.6 ms | 5.05 ms |
 
-Downtown and Extinction speeds are from 24 paired rounds in alternating order, because the laptop's own speed drifted more than the difference between versions. Downtown was faster in all 24 rounds. Extinction showed no difference. Earlier, shorter runs of Extinction showed it 0 to 0.5 ms slower.
+Downtown and Extinction speeds are from 24 paired rounds in alternating order, because the laptop's own speed drifted more than the difference between versions. Downtown was faster in all 24 rounds. Extinction showed no difference. Earlier, shorter runs of Extinction showed it 0 to 0.5 ms slower. Fossils, Toxic Spill and Hell are from 10 paired rounds: Fossils and Toxic Spill were faster in all 10, Hell in 9.
 
 ## World by world
 
@@ -68,7 +71,8 @@ Code: `site/src/build/b-future.ts`
 Code: `site/src/build/b-toxic.ts`
 
 - **Changed:** Barrels, broken slabs, slime pools and glowing seams in the cut walls rebuilt. Slime moves slowly.
-- **Still differs from the painting:** The lying barrel is smaller and less end-on. Slime is more even. The leak is small. Slates at the back left are less layered. Some stones are browner.
+- **Refined:** Lying drum larger and turned towards the viewer, with a visible leak from its rim. Fine speckled rust and grime on both drums. Sharp-edged blue-green stones lit green by the pool. Slime is murky and dark at the front, bright at the back. Finer, bluer cut walls. No hard shadow across the floor puddle.
+- **Still differs from the painting:** Rust is less dense in the middle of the drums. The leak is straighter. Slates at the back left are less clearly layered. The rubble has fewer thin shards. The green light on the big front stones is weaker. The right wall is greyer.
 
 ### Extinction
 
@@ -135,14 +139,16 @@ Code: `site/src/build/b-easter.ts`
 Code: `site/src/build/b-hell.ts`
 
 - **Changed:** Every crag built on its painted outline; lava river, red cracks, seeps in the walls, crumbs at the foot. Lava creeps slowly and never blinks.
-- **Still differs from the painting:** The river cools less towards the edge. Seeps are more solid. The dark cave in the right wall is weak. The chipped corners are more regular.
+- **Refined:** River cools from orange to dark folded crust with thin hot edges. Dark cave in the right wall, under a raised hump. Irregular broken corners. Seeps are broken embers in a dull red glow. Purple-brown ropy basalt without the pale tops and black crack lines. Side pools are deep red.
+- **Still differs from the painting:** The river is narrower at its cooled end, without the folded lobes beside it. The cave sits closer to the rim. The large seep on the right looks more like flame. The left gully is wider and more even. The boulders by the crags are flatter and fewer. The hump throws a shadow the painting does not have.
 
 ### Fossils
 
 Code: `site/src/build/b-fossils.ts`
 
 - **Changed:** Hunter skull inside pegs and string, three-horned skull, spade, over 100 placed rocks, rippled sand, skeleton in the left wall.
-- **Still differs from the painting:** The hunter snout is longer and lower. The horned skull is lumpier with a larger frill. Dunes are flatter. The wall skeleton is faint. Walls are grainier, with smaller dark stains.
+- **Refined:** Hunter skull resculpted from its painted profile: shorter snout, real openings, a full row of curved teeth. Horned skull with open jaw, eye, nose horn and saddle-shaped frill. Sandstone walls with bedding, flaking and irregular dark crust. Wall skeleton has a skull with jaws. Stronger ripples; angular stones and gravel set into the sand.
+- **Still differs from the painting:** The hunter skull has rounder openings, a simpler back and no deep nostril. The horned skull is smoother, its frill thinner and higher off the sand. Broad dunes are still flatter. The wall skeleton has a longer tail and straighter ribs. The front slabs are smaller and paler. The big left rock is taller and narrower.
 
 ## Files
 

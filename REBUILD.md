@@ -90,7 +90,7 @@ What still differs from the paintings for the second half of the worlds is in WO
 
 - Tropical Shore: rounder crags. Volcanic Wasteland: softer arch, more small dark flecks in the lava.
 - Mount Everest, Canyons, Egyptian Desert: small differences in rock detail. Nuclear Wasteland: fewer, thicker cracks in the towers and simpler mud pools.
-- Crystal Caves: crystals less glassy. Ethereum Mine: rounder boulders. Lonely Island: bushier, lighter palms. Mediterranean: pines spread too evenly with little bare earth, cliffs more regular, weed and coral softer, water darker under the boat.
+- Crystal Caves: crystals less glassy. Ethereum Mine: rounder boulders. Lonely Island: boulders more even and less tightly packed, right palm thinner, water greyer. Mediterranean: pines spread too evenly with little bare earth, cliffs more regular, weed and coral softer, water darker under the boat.
 - Shipwreck: weathering of the planks and sails is plainer, the far surf is less white, and the crag is made of cleaner columns.
 - North Pole: the ice is a little rounder than the painted ice, and the floes are flatter. The falling snow alone makes about 1% of the picture jump (0.0 to 0.2% without it); it is set in world.ts.
 - Antarctica: the ice has fewer fine cracks and more blue patches than the painted ice, the foam is in larger patches, there is less spray at the foot of the falls, and the snow on the left is smoother.

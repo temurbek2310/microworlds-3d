@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type P3, D, at, bar, box, dice, farness, fbm, high, inPicture, onPlane, raw, step, unit, weld } from './shape';
 import type { Kit, Part, Put, RGB } from './kit';
 import type { Skin } from './skin';
+import { stamp } from './a-kit';
 
 // Tools shared by the thirteen worlds of this half: surfaces drawn on top of what paint() returns, and
 // ways to stand things where the painting has them. Places are read in painted units (1100 across).
@@ -20,7 +21,7 @@ export function extend(k: Kit, skin: Skin, key: string, more: string, values: Re
   }
   m.onBeforeCompile = (p, r) => { before.call(m, p, r); Object.assign(p.uniforms, uniforms);
     p.fragmentShader = p.fragmentShader.replace('vec3 pattern(vec3 c){', () => decl + (layer > 1 ? 'vec3 pattern(vec3 c);\n' : EVEN) + `vec3 ${fn}(vec3 c){ vec3 p = vPlace;\n${more}\n return max(c, 0.); }\nvec3 pattern(vec3 c){`).replace(/diffuseColor\.rgb = (.*pattern\(diffuseColor\.rgb\)\)*);/, (_: string, q: string) => `diffuseColor.rgb = ${fn}(${q});`); };
-  const old = m.customProgramCacheKey(); m.customProgramCacheKey = () => `b-${key}|${old}`; return skin;
+  const mark = stamp(decl + more), old = m.customProgramCacheKey(); m.customProgramCacheKey = () => `b-${key}|${mark}|${old}`; return skin;
 }
 // Lines and bars averaged over the width of a pixel: sharp from near, an even tone from far, so nothing flickers.
 const EVEN = /* glsl */ `

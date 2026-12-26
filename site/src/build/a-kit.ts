@@ -21,10 +21,12 @@ vec4 streak(vec3 v, vec3 N, float over, float down){ float a = atan(N.z, N.x)/.7
 float thread(float n, float w){ float d = abs(n - .5), f = fwidth(n); return (1. - smoothstep(w*.35, w + f, d))*min(1., w*1.6/(w + f)); }
 `;
 /** A surface with a pattern of its own: glsl gets uC1_, uC2_, uC3_ (its three colours) and vColor (whatever the place says), sets c, and may set pH (height), pR (roughness), pE (light), pA (cover). */
+/** A short stamp of some shader code: worlds may reuse a surface name for different code, and must then not share a program. */
+export const stamp = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export function own(k: Kit, s: Skin, name: string, glsl: string): Skin {
   const m = k.skin(s) as THREE.MeshStandardMaterial, before = m.onBeforeCompile, key = m.customProgramCacheKey(), base = m.color.clone();
   m.onBeforeCompile = (p, r) => { before.call(m, p, r); p.uniforms.uC1_ = { value: base }; p.fragmentShader = p.fragmentShader.replace('vec3 pattern(vec3 c){', () => 'uniform vec3 uC1_;' + HELP + 'vec3 pattern(vec3 c){').replace('float n = fb(p*40.); pH = n*.0008; c *= .9 + .2*n; pR = (n - .5)*.12;', '').replace('  return max(c, 0.);', () => `  { ${glsl} }\n  return max(c, 0.);`); };
-  m.customProgramCacheKey = () => key + ':' + name; return s;
+  m.customProgramCacheKey = () => key + ':' + name + stamp(glsl); return s;
 }
 
 /* ---------- land from lines ---------- */

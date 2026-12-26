@@ -30,6 +30,16 @@ Flicker is the share of the picture that jumps sharply in brightness between two
 
 Flicker rose a little in Old Farm and Blocky, and by 0.02 points or less in Moon Landing, Easter Island, Hell and Fossils. All stay well under 1%.
 
+## Second refinement
+
+The table above is from the first rebuild. This one compares the refined worlds with the version just before refinement (commit 702701d), on the same computer. Speeds from different days should not be compared with each other. Where two runs were made, both are given.
+
+| World | Slow turn before | Slow turn after | Fast turn after | Still camera after | Speed before | Speed after |
+|---|---|---|---|---|---|---|
+| Moon Landing | 0.32% | 0.31% | 1.98% | 0% | 5.7 ms | 5.5 ms |
+| Mars Mission | 0.04% | 0.06% | 0.30% | 0% | 6.5 / 6.7 ms | 6.5 / 6.0 ms |
+| Easter Island | 0.12% | 0.18% | 0.50% | 0% | 7.1 / 6.8 ms | 6.6 / 6.5 ms |
+
 ## World by world
 
 ### Downtown
@@ -93,21 +103,24 @@ Code: `site/src/build/b-blocky.ts`
 Code: `site/src/build/b-mars.ts`
 
 - **Changed:** Rover with six wheels, arm, mast and power unit; rocky ridge and ground. The rover camera turns slowly.
-- **Still differs from the painting:** The ridge is smoother. Wheel bars are thinner. The camera front has round lenses. The right wall is lighter.
+- **Refined:** Blocky ridge with boulders, solid barrel wheels with windows, slimmer mast, darker metals, flaking walls.
+- **Still differs from the painting:** The ridge is lumpier and its peak less sunlit. Wall flakes are patchier and less crisp, and the right wall is slightly lighter. Wheels are a little large and lack the polished sheen. Two camera lenses show that the painting hides. The rear shield is flatter and brighter. The front boulders are smaller.
 
 ### Moon Landing
 
 Code: `site/src/build/b-moon.ts`
 
 - **Changed:** Lander with folded shell panels, foil, ladder and dishes; astronaut, flag, bootprints, boulders along the near edge.
-- **Still differs from the painting:** The lander body is slightly wide and cleaner. Shadows are lighter. The astronaut stands stiffer. Boulders are rougher.
+- **Refined:** Lander, astronaut and flag rebuilt from the painting; darker shade; pitted walls.
+- **Still differs from the painting:** Wall holes are a little even. The flag's fold, and the lander's chute, struts and foil, are simpler. The soil is slightly streaky instead of crisp grit. The right boulder is less shaded, and the lander's shade is slightly bluer.
 
 ### Easter Island
 
 Code: `site/src/build/b-easter.ts`
 
 - **Changed:** Two carved figures and a third sunk to its nose, lichen rocks, heath, driftwood, dark earth walls. The heath moves very gently.
-- **Still differs from the painting:** Brows are heavier, chins overhang less and the pale streaks are weaker. Heath looks like soft grass, not small shrubs, and is paler.
+- **Refined:** Faces recarved with flatter brows, wide noses and thin lips; worn golden patches and streaks; the third head leans and sits deeper; small shrub sprigs instead of grass blades; redder peat walls, dark at the foot.
+- **Still differs from the painting:** The pale patch on the forehead is weak; it shows on the cheek instead. The ears are flatter, and the large head is a little narrow. The third head is boxier. Rocks are rounder, with lichen spots that are too even. Walls are smoother, with fewer visible stones. The small purple flowers hardly show.
 
 ### Hell
 
@@ -138,4 +151,5 @@ Code: `site/src/build/b-fossils.ts`
 - Other graphics cards, phones, and browsers other than Chrome.
 - All worlds were viewed from nine directions (front, sides, back, high, low). After the last speed changes, only the front views were looked at again; flicker was measured again from several directions.
 - Flicker was measured by comparing frames, never by eye. It covers set camera paths, not every possible view.
+- Second refinement: six views of each world were looked at. The gentle movement was not checked separately by watching it; its code was kept.
 - A few worlds took their last comparison round after the first save: Extinction, Medieval, Blocky and Mars Mission.

@@ -45,8 +45,12 @@ The table above is from the first rebuild. This one compares the refined worlds 
 | Fossils | 0.04% | 0.05% | 0.59% | 0% | 5.5 ms | 4.5 ms |
 | Toxic Spill | 0.08% | 0.07% | 0.96% | 0% | 7.2 ms | 6.4 ms |
 | Hell | 0.05% | 0.03% | 0.66% | 0% | 5.6 ms | 5.05 ms |
+| Western Town | 0.19% | 0.18% | 1.36% | 0% | 6.9 ms | 6.6 ms |
+| Medieval | 0.25% | 0.22% | 0.87% | 0% | 6.95 ms | 6.6 ms |
+| Old Farm | 0.19% | 0.29% | 1.43% | 0.01% | 5.9 ms | 5.4 ms |
+| Blocky | 0.43% | 0.62% | 1.90% | 0.01% | 3.1 ms | 3.05 ms |
 
-Downtown and Extinction speeds are from 24 paired rounds in alternating order, because the laptop's own speed drifted more than the difference between versions. Downtown was faster in all 24 rounds. Extinction showed no difference. Earlier, shorter runs of Extinction showed it 0 to 0.5 ms slower. Fossils, Toxic Spill and Hell are from 10 paired rounds: Fossils and Toxic Spill were faster in all 10, Hell in 9.
+Downtown and Extinction speeds are from 24 paired rounds in alternating order, because the laptop's own speed drifted more than the difference between versions. Downtown was faster in all 24 rounds. Extinction showed no difference. Earlier, shorter runs of Extinction showed it 0 to 0.5 ms slower. Fossils, Toxic Spill and Hell are from 10 paired rounds: Fossils and Toxic Spill were faster in all 10, Hell in 9. The last four are also from 10 paired rounds: Medieval and Old Farm were faster in all 10, Western Town in 7 and Blocky in 8 (each slower in 2). Old Farm and Blocky jump slightly more in brightness than before in a slow turn, but stay under the 1% limit.
 
 ## World by world
 
@@ -87,28 +91,32 @@ Code: `site/src/build/b-extinction.ts`
 Code: `site/src/build/b-farm.ts`
 
 - **Changed:** Barn, wind pump, fence, path and real combed grass; layered cut walls. Pump and birds kept.
-- **Still differs from the painting:** Grass is more even. The block outline is bumpier at the left. The cut stone is less layered. The weather vane is barely visible.
+- **Refined:** Wind-combed grass in clumps with dark gaps, green patches and rust-to-gold colours. Straight left outline. Battened red boards, shingle rows, flared roof, lit back window. Red and white weather vane. Wind pump turned as painted, with visible tail. Darker soil over slanted rock.
+- **Still differs from the painting:** Grass clumps are larger and softer, and the round golden bush barely stands out. The lower roof is greyer than the painted blue-black, and the upper one less olive. The loft door is faint and the side vent partly hidden by the eave. The pump tower is a little narrow. The right rock wall has less contrast. The path is paler near the door.
 
 ### Western Town
 
 Code: `site/src/build/b-western.ts`
 
 - **Changed:** Saloon, balcony, porches, second house, horse, signs, cracked ground. Gold glints kept, slower, dimmer and fewer.
-- **Still differs from the painting:** Sign lettering is blockier. Wood is redder. Cut walls are lighter and rougher. Scrub is paler. The porch barrel is hidden.
+- **Refined:** Slab-serif painted lettering with wear. Darker, browner wood with straight board joints. Darker clay walls with slanted beds. Framed crates, sagging sacks, larger casks and wheels, leaded bank windows, wanted posters, larger dappled horse, round twiggy bushes.
+- **Still differs from the painting:** The hollow in the wall does not break through the bottom edge and its rim is slightly saw-toothed. The wing sign is less faded. Porch roofs have no cross joints. The horse has a simple face. The bank porch is darker and its shadow on the ground smaller.
 
 ### Medieval
 
 Code: `site/src/build/b-medieval.ts`
 
 - **Changed:** Keep, timbered house, bridge, stream, waterfall, pool, boulders, sheds, heather. Waterfall, birds and smoke kept.
-- **Still differs from the painting:** Rocks are blockier. The bridge wall hides its cobbles. The stream has fewer stones. Heather is more purple. The cut walls lack the slanted layers.
+- **Refined:** Rock walls and boulders with slanted layers, lichen and dark pits. Level masonry with rain streaks, round roof tiles, rough plaster. Browner, shorter grass with less purple heather. Darker, finely rippled water and a livelier stream. Light from further in front.
+- **Still differs from the painting:** The house still shades the lower right edge of the keep, and its chimney shades the roof. Tiles on the lean-to show mostly lengthwise lines. Gorge boulders are fewer and rougher. The waterfall is simple. The right wall is browner with less contrast; the back walls are very dark.
 
 ### Blocky
 
 Code: `site/src/build/b-blocky.ts`
 
 - **Changed:** Terraces, pond, beach, three trees with separate leaves, tufts, flowers, ores.
-- **Still differs from the painting:** Crowns are fuller with fewer gaps. Tufts have thinner stalks. Water reflects less. Some terrace edges are up to one square off.
+- **Refined:** Leaves are thin plates with gaps, in stepped crowns. Grass is flat pixel sheets with bright tips. Pond shows its bed, banks mirrored in broken streaks, and small glints. Finer pixels on earth and stone, each with a lit and a shaded edge. Greyer stone. Larger flowers, one red flower added.
+- **Still differs from the painting:** Crowns are more regular and show less sky at their edges; the left crown is taller and narrower. Grass under the trees is lighter than the painted deep shade. The pond is less blue-green, with a weaker reflection. Earth has less rounded pixels. The red glow gathers around the middle ore instead of each piece. Flowers stand on slightly different squares.
 
 ### Mars Mission
 
@@ -159,6 +167,8 @@ Code: `site/src/build/b-fossils.ts`
 ## Recommended fix in a shared file
 
 - `moods.ts`, `openSky`: the strength of the haze over far land is fixed at `exp(-h*34)`. Make it a setting per world. The far neon windows of Futuristic City flicker without more haze. I worked around it with `farHaze` in `b-kit.ts`.
+
+- `b-kit.ts` (used by these 13 worlds only): `boards`, `shingles` and `stonework` find the direction of a wall from the slope of the surface at each pixel, which makes long joints slightly wavy up close. Snapping that direction to the nearest axis fixes it. I did this inside `b-western.ts`, `b-medieval.ts` and `b-farm.ts` and left `b-kit.ts` alone, so other worlds may still show it.
 
 ## What was not checked
 

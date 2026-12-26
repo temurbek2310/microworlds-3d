@@ -81,7 +81,7 @@ The old version of a world stays until its new one is approved.
 
 ## Final check of all 26 worlds (26 December 2026)
 
-- Every world was looked at from four sides. In a slow turn, less than 1% of the picture jumps in brightness (worst: Mount Everest 0.87%, Mediterranean 0.86%), except North Pole, where the falling snow brings it to about 1.3%. There is no lightning or flashing.
+- Every world was looked at from four sides. In a slow turn, less than 1% of the picture jumps in brightness (worst: North Pole 0.90%, Mount Everest 0.87%, Mediterranean 0.86%). There is no lightning or flashing.
 - Land meshes are kept coarser than first drawn (`fair` in `site/src/build/kit.ts`): triangles smaller than a few dots had made the graphics card repeat its work. The slowest worlds became roughly a third faster and look the same.
 - On basic built-in laptop graphics the four heaviest worlds that were timed live (Hell, Toxic Spill, Futuristic City, Fossils) run at about 29 to 36 pictures a second. No real phone has been tried.
 - Two worlds may give a surface the same name; each surface program is now told apart by its code (`stamp` in `a-kit.ts`). Before that, going from Easter Island to Western Town crashed.

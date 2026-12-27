@@ -2,9 +2,11 @@
 * { box-sizing: border-box; margin: 0; }
 .paper { --ink: #0e1418; }
 html, body { height: 100%; overflow: hidden; background: #14181b; color: var(--ink); }
-body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; -webkit-font-smoothing: antialiased; }
+body { visibility: visible; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; -webkit-font-smoothing: antialiased; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 #stage.held { cursor: grabbing; }
+/* until its sky and ground have arrived, a world shows only the colour of its horizon */
+#stage { transition: opacity .7s; } .blank #stage { opacity: 0; transition: none; }
 
 .edition { position: fixed; top: max(1.4rem, env(safe-area-inset-top)); left: 1.6rem; display: flex; align-items: center; gap: .8rem; pointer-events: none; }
 #no { font: 400 clamp(2.6rem, 4.6vw, 4.4rem) / .8 'Archivo Black', sans-serif; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
@@ -13,6 +15,9 @@ body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; -webkit-font
 #worlds { position: fixed; top: max(1.1rem, env(safe-area-inset-top)); right: 1.2rem; z-index: 3; appearance: none; border: 0; background: none; color: inherit; font: 500 1.1rem/1 'Barlow Condensed', sans-serif; letter-spacing: .04em; min-height: 44px; padding: 0 .5rem; cursor: pointer; text-shadow: 0 0 .9em rgb(0 0 0 / .45); }
 #worlds::after { content: ''; display: inline-block; width: .5em; height: .5em; margin-left: .55em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-.18em) rotate(45deg); }
 #worlds[aria-expanded='true']::after { transform: translateY(.08em) rotate(225deg); }
+#save { position: fixed; top: max(1.1rem, env(safe-area-inset-top)); right: 18.4rem; z-index: 1; color: inherit; text-decoration: none; font: 500 1.1rem/1 'Barlow Condensed', sans-serif; letter-spacing: .04em; min-height: 44px; min-width: 44px; padding: 0 .5rem; cursor: pointer; text-shadow: 0 0 .9em rgb(0 0 0 / .45); display: flex; align-items: center; justify-content: center; gap: .4em; }
+#save svg { width: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; }
+.paper #save { text-shadow: 0 0 1em rgb(255 255 255 / .55); }
 #index { position: fixed; z-index: 2; top: calc(max(1.1rem, env(safe-area-inset-top)) + 48px); right: 1.2rem; width: min(27rem, calc(100vw - 2.4rem)); max-height: calc(100dvh - 6.5rem); overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; padding: .5rem; color: #f4f1ec; background: rgb(16 19 22 / .9); border-radius: 4px; }
 #index[hidden] { display: none; }
 #index button { appearance: none; border: 0; border-radius: 2px; background: none; color: inherit; font: 400 1.05rem/1.1 'Barlow Condensed', sans-serif; letter-spacing: .02em; text-align: left; min-height: 44px; padding: 0 .6rem; display: flex; align-items: center; gap: .7rem; cursor: pointer; }
@@ -21,18 +26,21 @@ body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; -webkit-font
 #index button[aria-current] { background: #f4f1ec; color: #101316; }
 
 /* Lettering sits exactly where the original posters put it: --u is one poster unit in pixels. */
-.caption { position: fixed; left: 0; right: 0; top: calc(50% + 172 * var(--u)); text-align: center; pointer-events: none; padding: 0 1rem; text-shadow: 0 0 .9em rgb(0 0 0 / .45); }
+.caption { position: fixed; left: 0; right: 0; top: calc(50% + 172 * var(--u) - var(--lift, 0px)); text-align: center; pointer-events: none; padding: 0 1rem; text-shadow: 0 0 .9em rgb(0 0 0 / .45); }
 .mark { display: inline-flex; flex-direction: column; align-items: center; gap: .15em; font-size: max(.72rem, calc(7.2 * var(--u))); letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
 .mark svg { width: 1.7em; fill: currentColor; }
 h1 { font: 400 clamp(1.7rem, calc(26 * var(--u)), 5rem) / 1.05 'Archivo Black', sans-serif; letter-spacing: -.035em; text-transform: uppercase; margin-top: .08em; transition: opacity .25s; }
 .credit { font-size: max(.82rem, calc(6.6 * var(--u))); margin-top: .55em; opacity: .72; transition: opacity .25s; }
 .swap h1, .swap .credit { opacity: 0; }
+.loading .mark svg { animation: breathe 2s ease-in-out infinite; } /* the only sign that a world is on its way */
+@keyframes breathe { 50% { opacity: .3; } }
+.calm .loading .mark svg { animation: none; opacity: .5; }
 
 .step { position: fixed; top: 50%; translate: 0 -50%; width: 56px; height: 56px; border: 0; background: none; color: inherit; cursor: pointer; opacity: .55; transition: opacity .2s; }
 .step:hover { opacity: 1; }
 .step svg { width: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 #prev { left: .6rem; } #next { right: .6rem; }
-button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; opacity: 1; }
+button:focus-visible, #save:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; opacity: 1; }
 #stage:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 
 .hint { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); text-align: center; font-size: .95rem; letter-spacing: .03em; opacity: .7; pointer-events: none; transition: opacity .6s; }
@@ -46,16 +54,16 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; opac
 #calm::before { content: ''; width: 1.7em; height: .95em; border: 1.5px solid currentColor; border-radius: 1em; background: radial-gradient(circle at .42em 50%, currentColor .24em, transparent .27em); }
 #calm[aria-pressed='true']::before { background: radial-gradient(circle at calc(100% - .42em) 50%, currentColor .24em, transparent .27em); }
 .paper #calm { text-shadow: 0 0 1em rgb(255 255 255 / .55); }
-.keys, .wait { position: fixed; left: 50%; translate: -50% 0; z-index: 2; width: max-content; max-width: calc(100vw - 2rem); padding: .6rem .9rem; border-radius: 4px; background: rgb(16 19 22 / .9); color: #f4f1ec; font-size: 1.05rem; line-height: 1.35; text-align: center; pointer-events: none; }
+.keys { position: fixed; left: 50%; translate: -50% 0; z-index: 2; width: max-content; max-width: calc(100vw - 2rem); padding: .6rem .9rem; border-radius: 4px; background: rgb(16 19 22 / .9); color: #f4f1ec; font-size: 1.05rem; line-height: 1.35; text-align: center; pointer-events: none; }
 .keys { top: 5rem; }
-.wait { top: 46%; }
-.keys[hidden], .wait[hidden] { display: none; }
+.keys[hidden] { display: none; }
 .calm * { transition: none !important; }
 
 /* phones held upright: arrows sit either side of the lettering, within reach of a thumb */
 @media (max-width: 640px) {
   .edition { gap: .6rem; } .edition-note { padding-left: .6rem; }
-  #worlds { font-size: 1rem; padding: 0 .4rem; } #calm { right: 7.3rem; font-size: 1rem; padding: 0 .3rem; gap: .4em; }
+  #worlds { font-size: 1rem; padding: 0 .4rem; } #calm { right: 7.9rem; font-size: 1rem; padding: 0 .3rem; gap: .4em; }
+  #save { top: calc(max(1.1rem, env(safe-area-inset-top)) + 44px); right: .7rem; font-size: 1rem; padding: 0 .4rem; } /* no room beside the others: a row of its own */
   .step { bottom: max(1rem, env(safe-area-inset-bottom)); opacity: .8; }
   h1 { font-size: clamp(1.5rem, 7.4vw, 2.6rem); }
   .hint { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + .9rem); padding: 0 4rem; }

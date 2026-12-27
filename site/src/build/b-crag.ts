@@ -5,9 +5,9 @@ import type { Skin } from './skin';
 import { extend } from './b-kit';
 
 /** A crag whose outline is given as painted: rows of [height in the picture, left edge, right edge] from the tip down. `v` is where it meets the ground. */
-export function crag(seed: number, foot: [number, number], base: number, rows: [number, number, number][], o: { deep?: number; rough?: number; groove?: number } = {}): { geo: THREE.BufferGeometry; at: P3 } {
+export function crag(seed: number, foot: [number, number], base: number, rows: [number, number, number][], o: { deep?: number; rough?: number; groove?: number; fine?: number } = {}): { geo: THREE.BufferGeometry; at: P3 } {
   const g = at(foot[0], foot[1], base), m = unit(farness(g)), R = rows.map(([v, l, r]) => ({ y: high((l + r) / 2, v, g), c: ((l + r) / 2 - foot[0]) * m, w: Math.max(0.0004, ((r - l) / 2) * m) })).reverse(); R.unshift({ ...R[0], y: Math.min(R[0].y, base) - 0.03 });
-  const N = 72, M = 84, pos: number[] = [], idx: number[] = [], rough = o.rough ?? 0.22, top = R[R.length - 1].y;
+  const N = Math.round(72 * (o.fine ?? 1)), M = Math.round(84 * (o.fine ?? 1)), pos: number[] = [], idx: number[] = [], rough = o.rough ?? 0.22, top = R[R.length - 1].y;
   for (let j = 0; j <= M; j++) { const y = R[0].y + (top - R[0].y) * (1 - (1 - j / M) ** 1.15); let i = 0; while (i < R.length - 2 && y > R[i + 1].y) i++; const a = R[i], b = R[i + 1], f = Math.min(1, Math.max(0, (y - a.y) / (b.y - a.y || 1e-6))), c = a.c + (b.c - a.c) * f, w = a.w + (b.w - a.w) * f;
     for (let n = 0; n < N; n++) { const A = (n / N) * Math.PI * 2, ca = Math.cos(A), sa = Math.sin(A), sharp = 1 / Math.pow(Math.abs(ca) ** 1.45 + Math.abs(sa) ** 1.45, 1 / 1.45), side = Math.abs(ca) > 0.92 ? 0.35 : 1, p = ridge(ca * 1.7 + seed, y * 9, sa * 1.7, 3) - 0.5, q = fbm(ca * 3 + seed, y * 34, sa * 3, 4) - 0.5, d = w * sharp * (1 + side * rough * (p * (o.groove ?? 1) + q * 1.1)), e = w * (o.deep ?? 0.8) * sharp * (1 + rough * 1.3 * (p + q)), X = c + ca * d, Z = sa * e; pos.push(X * 0.65 + Z * -0.76, y - g[1], X * 0.76 + Z * 0.65); if (j) { const k = j * N + n, l = j * N + ((n + 1) % N); idx.push(k - N, k, l - N, l - N, k, l); } } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return { geo, at: g };

@@ -14,6 +14,7 @@ const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3()
 const matrix = (o: Put) => { const z = o.size ?? 1; return m4.compose(v.set(...(o.at ?? [0, 0, 0])), q.setFromEuler(e.set(...(o.rot ?? [0, 0, 0]))), typeof z === 'number' ? s3.setScalar(z) : s3.set(...z)); };
 
 /** Something built: pieces are gathered by material and joined into as few meshes as possible. */
+const LATE = new WeakSet<Skin>();
 export class Part {
   readonly group = new THREE.Group(); private buckets = new Map<Skin, Bucket>(); readonly parts: Part[] = [];
   constructor(readonly kit: Kit, at: P3 = [0, 0, 0]) { this.group.position.set(...at); }
@@ -34,7 +35,7 @@ export class Part {
     const mesh = new THREE.InstancedMesh(h, this.kit.skin(skin), all.length), c = new THREE.Color(); all.forEach((p, i) => { mesh.setMatrixAt(i, matrix(p)); mesh.setColorAt(i, p.tint ? c.setRGB(...p.tint) : c.setRGB(1, 1, 1)); });
     mesh.frustumCulled = false; this.dress(mesh, skin); this.group.add(mesh); return this;
   }
-  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = !(isCalm(s) && !s.quiet); if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; }
+  private dress(m: THREE.Mesh, s: Skin) { const glass = s.clear !== undefined; m.castShadow = !glass && s.k !== 'lava' && !s.quiet; m.receiveShadow = !(isCalm(s) && !s.quiet); if (glass) m.renderOrder = s.k === 'water' ? 5 : 6; else if (LATE.has(s)) m.renderOrder = 1; }
   async finish() {
     for (const [skin, b] of this.buckets) { await this.kit.rest(); const g = new THREE.BufferGeometry(), join = (a: number[][], w: number) => { const out = new Float32Array(b.n * w); let o = 0; for (const p of a) { out.set(p, o); o += p.length; } return new THREE.BufferAttribute(out, w); };
       g.setAttribute('position', join(b.pos, 3)); g.setAttribute('normal', join(b.nor, 3)); g.setAttribute('aLoc', join(b.loc, 3)); g.setAttribute('aX', join(b.x, 1)); g.setAttribute('color', join(b.col, 3));
@@ -81,6 +82,7 @@ export class Kit extends Part {
   spot(px: number, py: number): P3 { let y = 0, p = spot(px, py, 0); for (let i = 0; i < 12; i++) { p = spot(px, py, y); y += (this.height(clamp(p[0]), clamp(p[2], -D, 0)) - y) * 0.6; } return [p[0], this.height(clamp(p[0]), clamp(p[2], -D, 0)), p[2]]; }
 
   async land(o: LandOf) {
+    LATE.add(o.skin).add(o.wall); // the ground is drawn after what stands on it, so its hidden dots cost nothing
     // Triangles smaller than a few dots make the graphics card work out the same dot several times over, so the mesh is
     // kept a little coarser than a world asks for; the fine relief comes from the surface itself. Walls with holes stay finer, or the rims would show teeth.
     const fair = (a: number, least: number) => Math.round(Math.min(a, Math.max(least, a * (o.cut ? 0.9 : 0.62))));
@@ -125,7 +127,7 @@ export class Kit extends Part {
   birds(at: P3, count: number, spread: P3, colour = '#15181c', size = 0.012, ring = 0.12) {
     const g = new THREE.InstancedBufferGeometry(), r = dice(count * 7 + 1), w = 1; g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.32, 0, 0, -0.4, w * 0.5, 0.03, 0.08, w * 0.45, 0, -0.2, w, 0, -0.12, 0, 0, 0.32, 0, 0, -0.4, -w * 0.5, 0.03, 0.08, -w * 0.45, 0, -0.2, -w, 0, -0.12, 0.07, 0, -0.55, -0.07, 0, -0.55], 3)); g.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 5, 6, 7, 6, 8, 7, 7, 8, 9, 1, 10, 11]);
     const a = new Float32Array(count * 4); for (let i = 0; i < count; i++) a.set([(r() - 0.5) * spread[0], (r() - 0.5) * spread[1], (r() - 0.5) * spread[2], r()], i * 4); g.setAttribute('seat', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = count;
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { uTime: this.shared.time, uAlpha: this.alpha, uC: { value: new THREE.Color(...new THREE.Color(colour).convertLinearToSRGB().toArray()) }, uAt: { value: new THREE.Vector3(...at) }, uS: { value: size }, uR: { value: ring } },
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { uTime: this.shared.time, uAlpha: this.alpha, uC: { value: new THREE.Color(...new THREE.Color(colour).convertLinearToSRGB().toArray()) }, uAt: { value: new THREE.Vector3(...at) }, uS: { value: size * 1.25 }, uR: { value: ring } },
       vertexShader: `attribute vec4 seat; uniform float uTime; uniform vec3 uAt; uniform float uS; uniform float uR; varying float vS; void main(){ float a = uTime*.33*(1. + seat.w*.15) + seat.w*.9, f = sin(uTime*(9. + seat.w*3.) + seat.w*40.) * smoothstep(-.5, .4, sin(uTime*.7 + seat.w*20.)); vec3 p = position*uS*(.8 + .4*seat.w); p.y += abs(position.x)*uS*(f*.75 + .12); vec2 d = vec2(-sin(a), cos(a)*.7); d = normalize(d); vec3 q = vec3(p.z*d.x + p.x*d.y, p.y, p.z*d.y - p.x*d.x); vS = f; q += uAt + seat.xyz + vec3(cos(a)*uR, sin(uTime*.6 + seat.w*9.)*.012, sin(a)*uR*.7); gl_Position = projectionMatrix*modelViewMatrix*vec4(q, 1.); }`,
       fragmentShader: `uniform vec3 uC; uniform float uAlpha; varying float vS; void main(){ gl_FragColor = vec4(uC*(1. + vS*.15), uAlpha); }` });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 9; this.group.add(mesh);

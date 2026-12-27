@@ -7,7 +7,7 @@ export const moodVert = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_
 
 export const moodFrag = /* glsl */ `
 precision highp float; varying vec2 vUv; ${noise}
-uniform int uA; uniform int uB; uniform float uMix; uniform float uTime; uniform vec3 uEye; uniform mat4 uInv; uniform vec3 uBlock;
+uniform int uA; uniform int uB; uniform float uMix; uniform float uTime; uniform vec3 uEye; uniform mat4 uInv; uniform vec3 uBlock; /* height, depth, how far the block has arrived */
 uniform vec4 uPA[14]; uniform vec4 uPB[14]; vec4 P[14]; // what src/places.ts says about the open worlds
 uniform float uHorizon; // drops as the camera climbs, so the ground always reaches equally far
 uniform sampler2D uSkyA; uniform sampler2D uLandA; uniform sampler2D uGroundA; uniform sampler2D uSkyB; uniform sampler2D uLandB; uniform sampler2D uGroundB; uniform sampler2D uVeil;
@@ -190,9 +190,9 @@ vec3 place(int k, sampler2D sky, sampler2D land, sampler2D ground, vec3 ray){
   vec2 q = p - vec2(.5, -uBlock.y*.5), hs = vec2(.5, uBlock.y*.5); float r = length(q), d = length(max(abs(q) - hs, 0.));
   vec3 g = k == 3 ? (P[12].y > .5 ? openSea(ground, p, dx, dy, ray, d) : openGround(ground, p, r, dx, dy, ray, d, a)) : k == 1 ? fireGround(ground, p, r, dx, dy, ray) : k == 0 ? iceGround(ground, p, r, dx, dy, ray) : stormGround(ground, p, dx, dy, ray, d);
   vec2 s = abs(q + vec2(.2, .1)) - hs*.96; float shade = length(max(s, 0.)); // shadow falls to the painter's left
-  if (k == 3) g *= (1. - .7*exp(-d*10.)) * (1. - P[11].w*smoothstep(.36, 0., shade)); else
-  g *= (1. - .74*exp(-d*10.)) * (1. - .5*smoothstep(.36, 0., shade));
-  vec2 side = q / (hs + d + .001); float spill = exp(-d*4.2); // light spilling out of the block itself
+  if (k == 3) g *= (1. - .7*uBlock.z*exp(-d*10.)) * (1. - P[11].w*uBlock.z*smoothstep(.36, 0., shade)); else
+  g *= (1. - .74*uBlock.z*exp(-d*10.)) * (1. - .5*uBlock.z*smoothstep(.36, 0., shade));
+  vec2 side = q / (hs + d + .001); float spill = uBlock.z*exp(-d*4.2); // light spilling out of the block itself
   if (k == 3) g += P[11].rgb * spill * (.25 + 1.6*g) * (.9 + .1*sin(uTime*1.1 + p.x*4.));
   else if (k == 1) g += vec3(.95, .29, .05) * spill * (.08 + .34*smoothstep(.2, 1., side.y) + .2*smoothstep(.2, 1., side.x)) * (.85 + .15*sin(uTime*1.1 + p.x*4.)) * (.25 + 6.*g.g);
   else if (k == 0) g += vec3(.03, .15, .27) * spill * .7;

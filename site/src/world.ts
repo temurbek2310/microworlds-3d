@@ -67,10 +67,10 @@ export class World {
   place: Place | null = null; packed: number[] = []; private borrowed: string[] = [];
   private constructor(readonly meta: Meta, readonly kind: Kind, readonly scenery: Scenery) { this.scene.add(this.group); }
 
-  static async load(meta: Meta, shot: Shot, time: { value: number }, px: { value: number }, renderer: THREE.WebGLRenderer, hurry: () => boolean) {
+  static async load(meta: Meta, shot: Shot, time: { value: number }, px: { value: number }, renderer: THREE.WebGLRenderer, hurry: () => boolean, seen: (w: World) => void) {
     const id = meta.id, kind = KIND[id] ?? 3, place = PLACES[id] ?? null, own = `worlds/${id}/`, names = place ? [`scenery/sky-${place.sky}`, `scenery/land-${place.land}`, GROUNDS[place.ground] ?? `scenery/ground-${place.ground}`] : [own + 'sky', own + 'land', own + 'ground', ...(kind === 0 ? [own + 'veil'] : [])];
     const aniso = renderer.capabilities.getMaxAnisotropy(), [[sky, land, ground, veil], build] = await Promise.all([Promise.all(names.map((n) => borrow(n, aniso))), BUILD[id]()]);
-    const w = new World(meta, kind, { sky, land, ground, veil: veil ?? null }); w.place = place; w.borrowed = names; if (place) w.packed = pack(place);
+    const w = new World(meta, kind, { sky, land, ground, veil: veil ?? null }); w.place = place; w.borrowed = names; if (place) w.packed = pack(place); seen(w); // the surroundings can be looked at while the block is still being built
 
     const shared: Shared = { time, wipe: w.wipe, expose: { value: 1 }, env: null, cloud: weather(renderer) }, kit = new Kit(shared, place, w.alpha, facing, hurry);
     // the sun stands where the sky shows it, brought round a little so the near faces catch some light

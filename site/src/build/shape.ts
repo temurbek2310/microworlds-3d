@@ -21,9 +21,10 @@ export function ridge(x: number, y: number, z: number, oct = 4) { let s = 0, a =
 
 /* ---------- sculpting: a form is a function that says how far a point is from its skin (below 0 = inside) ---------- */
 export type Form = (x: number, y: number, z: number) => number;
-export const ball = (c: P3, r: number | P3): Form => { const [a, b, d] = typeof r === 'number' ? [r, r, r] : r, m = Math.min(a, b, d); return (x, y, z) => (Math.hypot((x - c[0]) / a, (y - c[1]) / b, (z - c[2]) / d) - 1) * m; };
-export const bone = (a: P3, b: P3, r1: number, r2 = r1): Form => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = v[0] ** 2 + v[1] ** 2 + v[2] ** 2 || 1e-9; return (x, y, z) => { const p = x - a[0], q = y - a[1], s = z - a[2], t = clamp((p * v[0] + q * v[1] + s * v[2]) / l); return Math.hypot(p - v[0] * t, q - v[1] * t, s - v[2] * t) - mix(r1, r2, t); }; };
-export const brick = (c: P3, s: P3, r = 0): Form => (x, y, z) => { const a = Math.abs(x - c[0]) - s[0] + r, b = Math.abs(y - c[1]) - s[1] + r, d = Math.abs(z - c[2]) - s[2] + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(Math.max(a, b, d), 0) - r; };
+const far = (a: number, b: number, c: number) => Math.sqrt(a * a + b * b + c * c); // several times quicker than Math.hypot, and called millions of times
+export const ball = (c: P3, r: number | P3): Form => { const [a, b, d] = typeof r === 'number' ? [r, r, r] : r, m = Math.min(a, b, d); return (x, y, z) => (far((x - c[0]) / a, (y - c[1]) / b, (z - c[2]) / d) - 1) * m; };
+export const bone = (a: P3, b: P3, r1: number, r2 = r1): Form => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = v[0] ** 2 + v[1] ** 2 + v[2] ** 2 || 1e-9; return (x, y, z) => { const p = x - a[0], q = y - a[1], s = z - a[2], t = clamp((p * v[0] + q * v[1] + s * v[2]) / l); return far(p - v[0] * t, q - v[1] * t, s - v[2] * t) - mix(r1, r2, t); }; };
+export const brick = (c: P3, s: P3, r = 0): Form => (x, y, z) => { const a = Math.abs(x - c[0]) - s[0] + r, b = Math.abs(y - c[1]) - s[1] + r, d = Math.abs(z - c[2]) - s[2] + r; return far(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(Math.max(a, b, d), 0) - r; };
 export const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 export const join = (k: number, ...f: Form[]): Form => (x, y, z) => { let d = f[0](x, y, z); for (let i = 1; i < f.length; i++) d = k ? smin(d, f[i](x, y, z), k) : Math.min(d, f[i](x, y, z)); return d; };
 export const carve = (a: Form, b: Form, k = 0.002): Form => (x, y, z) => -smin(-a(x, y, z), b(x, y, z), k);

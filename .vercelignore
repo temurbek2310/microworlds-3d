@@ -1,0 +1,6 @@
+old version
+docs
+site/dist
+node_modules
+.claude
+*.md

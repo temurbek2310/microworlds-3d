@@ -6,7 +6,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/cover.jpg" alt="The site showing North Pole: an iceberg and a fishing boat on a block of sea, under northern lights" width="100%">
+  <a href="https://microworlds-3d.vercel.app"><b>Open the live site →</b></a>
+</p>
+
+<p align="center">
+  <a href="https://microworlds-3d.vercel.app"><img src="docs/cover.jpg" alt="The site showing North Pole: an iceberg and a fishing boat on a block of sea, under northern lights" width="100%"></a>
 </p>
 
 <p align="center">

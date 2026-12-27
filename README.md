@@ -104,7 +104,7 @@ npm run dev
 
 Then open http://localhost:5183.
 
-To make a version you can put online, run `npm run build`. The finished site is in `site/dist`.
+To make a version you can put online, run `npm run build`. The finished site is in `site/dist`. The live site is hosted on Vercel and updates by itself when `main` changes.
 
 ## Controls
 

@@ -2,6 +2,7 @@
   "name": "microworlds-3d",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "prepare-scenery": "node scripts/scenery.mjs && node scripts/places.mjs && node scripts/small.mjs",

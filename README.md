@@ -14,7 +14,8 @@
   <a href="#run-it">Run it</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#how-it-is-made">How it is made</a> ·
-  <a href="#credits">Credits</a>
+  <a href="#credits">Credits</a> ·
+  <a href="#license">License</a>
 </p>
 
 ## From one painting to every side
@@ -140,4 +141,6 @@ More detail: [how the worlds were rebuilt](REBUILD.md) and [notes on 13 of them]
 - **3D version:** [temurbek2310](https://github.com/temurbek2310).
 - **Fonts:** Archivo Black and Barlow Condensed, from [Fontsource](https://fontsource.org).
 
-The original artwork and the Microworlds name belong to their owners. This repository has no open-source license, so please ask before you reuse the code or the images.
+## License
+
+The code is under the [MIT License](LICENSE). The Microworlds artwork, its designs and its name are **not** included and belong to their owners. See [artwork rights](ARTWORK.md).
